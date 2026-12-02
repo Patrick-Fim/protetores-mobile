@@ -2,8 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import MissionCard from '../components/MissionCard';
 import Modal from '../components/Modal';
 import Button from '../components/Button';
@@ -26,6 +25,7 @@ import {
   FaCircleCheck,
   FaTriangleExclamation,
   FaSeedling,
+  FaPlus,
   FaXmark,
   FaTrash,
   FaArrowRight,
@@ -163,7 +163,18 @@ export default function Missoes() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader
+        titulo="Missões"
+        acoes={
+          <Link
+            to="/denuncia"
+            aria-label="Registrar denúncia"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-dark text-white shadow-md dark:text-slate-950"
+          >
+            <FaPlus aria-hidden="true" />
+          </Link>
+        }
+      />
 
       <IonContent ref={contentRef} fullscreen>
         <main id="conteudo">
@@ -173,7 +184,7 @@ export default function Missoes() {
             description="Acompanhe os focos de atuação ecológica, filtre por elemento e engaje-se diretamente em causas ativas na sua região."
           />
 
-          <div className="mx-auto max-w-6xl space-y-8 px-6 py-10">
+          <div className="mx-auto max-w-6xl space-y-5 px-4 py-5">
             <div className="inline-flex rounded-xl border border-border bg-card p-1" role="group" aria-label="Situação das missões">
               {[
                 { id: 'ativas', rotulo: 'Ativas', total: missoes.filter((m) => !missaoConcluida(m)).length },
@@ -443,8 +454,6 @@ export default function Missoes() {
           </Modal>
         </main>
       </IonContent>
-
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

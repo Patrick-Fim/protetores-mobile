@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import { FaTrophy, FaCrown, FaMedal, FaTriangleExclamation, FaFlagCheckered, FaUsers } from 'react-icons/fa6';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import PageHeader from '../components/PageHeader';
 import Avatar from '../components/Avatar';
 import Foguinho from '../components/Foguinho';
@@ -61,7 +60,7 @@ export default function Ranking() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Ranking" />
 
       <IonContent ref={contentRef} fullscreen>
         <main id="conteudo">
@@ -71,7 +70,7 @@ export default function Ranking() {
             description="Ganhe XP registrando denúncias, engajando e concluindo missões. Quanto mais você protege, mais alto você — e o seu time — sobem."
           />
 
-          <div className="mx-auto max-w-4xl space-y-10 px-6 py-10">
+          <div className="mx-auto max-w-4xl space-y-5 px-4 py-5">
             <div className="space-y-2">
               <div className="inline-flex rounded-xl border border-border bg-card p-1" role="group" aria-label="Período do ranking">
                 {PERIODOS_RANKING.map((p) => (
@@ -224,8 +223,6 @@ export default function Ranking() {
           </div>
         </main>
       </IonContent>
-
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

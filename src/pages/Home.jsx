@@ -1,225 +1,337 @@
-import { useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IonContent, IonPage } from '@ionic/react';
-import Navbar from '../components/Navbar';
-
-import ScrollToTop from '../components/ScrollToTop';
-import AsciiGlobe from '../components/AsciiGlobe';
-import { SeloProtetores, FaixaEstatisticas } from '../components/EstatisticasAoVivo';
-import { RINGS } from '../lib/rings';
+import { IonContent, IonPage, IonRefresher, IonRefresherContent } from '@ionic/react';
 import {
   FaArrowRight,
   FaBullhorn,
-  FaCircleCheck,
-  FaHandshake,
-  FaMagnifyingGlass,
-  FaShieldHeart,
+  FaComments,
+  FaFire,
+  FaLeaf,
+  FaLightbulb,
+  FaLocationDot,
+  FaRightToBracket,
+  FaTrophy,
+  FaUsers,
+  FaUserPlus,
 } from 'react-icons/fa6';
+import AppHeader from '../components/AppHeader';
+import Avatar from '../components/Avatar';
+import Foguinho from '../components/Foguinho';
+import ImagemSalva from '../components/ImagemSalva';
+import SeloPrazo from '../components/SeloPrazo';
+import { FaixaEstatisticas } from '../components/EstatisticasAoVivo';
+import { useAuth } from '../context/AuthContext';
+import { listarMissoes, ranking } from '../lib/servicos';
+import { ouvirFeed } from '../lib/feed';
+import { getRing } from '../lib/rings';
+import { nivelDe } from '../lib/gamificacao';
+import { aceitaProtetores, totalProtetores } from '../lib/missoes';
+import { hoje, tempoRelativo } from '../lib/datas';
 
-// Passo a passo de uso da plataforma.
-const STEPS = [
-  { Icon: FaBullhorn, title: 'Denuncie', desc: 'Registre uma ocorrência ambiental com local, anel elemental e detalhes do que foi observado.' },
-  { Icon: FaMagnifyingGlass, title: 'Acompanhe', desc: 'A denúncia entra no Painel de Missões, onde pode ser buscada e filtrada pela comunidade.' },
-  { Icon: FaHandshake, title: 'Engaje-se', desc: 'Escolha uma missão ativa e junte-se aos protetores que já atuam na sua região.' },
+// Dicas ecológicas: uma por dia, sempre a mesma para todo mundo naquele dia.
+const DICAS = [
+  'Feche a torneira ao escovar os dentes: são até 12 litros de água economizados por minuto.',
+  'Separe o óleo de cozinha usado em uma garrafa PET e leve a um ponto de coleta. Um litro contamina milhares de litros de água.',
+  'Pilhas e baterias não vão no lixo comum. Procure um ponto de coleta em supermercados e farmácias.',
+  'Plantar uma árvore nativa ajuda a fauna local e melhora o microclima do seu bairro.',
+  'Viu fumaça de queimada? Registre uma denúncia com o local exato. Quanto antes, melhor.',
+  'Leve sua própria sacola às compras e diga não aos plásticos descartáveis.',
+  'Restos de frutas e verduras viram adubo em uma composteira caseira simples.',
+  'Desligue aparelhos da tomada quando não estiver usando: o modo de espera também consome energia.',
+  'Água da chuva pode ser reaproveitada para regar plantas e lavar o quintal.',
+  'Prefira produtos locais e da estação: menos transporte, menos emissões.',
 ];
 
-// Posição de cada anel ao redor do planeta, na ilustração do topo.
-const ORBIT = [
-  'left-1/2 top-0 -translate-x-1/2',
-  'right-0 top-[30%]',
-  'right-[10%] bottom-[2%]',
-  'left-[10%] bottom-[2%]',
-  'left-0 top-[30%]',
-];
+// "Em alta": mais protetores engajados e mais conclusões, com bônus para missões recentes.
+function pontuacaoMissao(m, agora) {
+  const dias = (agora - new Date(m.createdAt || 0).getTime()) / 86400000;
+  const recente = dias <= 7 ? 6 : dias <= 30 ? 2 : 0;
+  return totalProtetores(m) * 3 + (m.concluidoPor || []).length * 2 + recente;
+}
 
-function SectionHeading({ eyebrow, title, desc }) {
+function TituloSecao({ Icon, cor = 'text-primary-text', titulo, link, rotuloLink = 'Ver tudo' }) {
   return (
-    <div className="mx-auto max-w-2xl text-center">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary-text">{eyebrow}</p>
-      <h2 className="mt-3 text-3xl font-black tracking-tight text-foreground sm:text-4xl">{title}</h2>
-      <p className="mt-3 text-foreground-muted">{desc}</p>
+    <div className="mb-3 flex items-center justify-between px-4">
+      <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-foreground">
+        <Icon aria-hidden="true" className={cor} /> {titulo}
+      </h2>
+      {link && (
+        <Link to={link} className="flex items-center gap-1 text-sm font-bold text-primary-text">
+          {rotuloLink} <FaArrowRight aria-hidden="true" className="text-xs" />
+        </Link>
+      )}
     </div>
   );
 }
 
+// Cartão do mural de missões em alta (rolagem lateral).
+function CartaoMissaoAlta({ missao, posicao }) {
+  const ring = getRing(missao.ring);
+  const Icon = ring.Icon;
+  return (
+    <Link
+      to={`/missao?id=${missao.id}`}
+      className="relative flex w-64 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm active:scale-[.98]"
+    >
+      {missao.capaId ? (
+        <ImagemSalva id={missao.capaId} aria-hidden="true" className="h-28 w-full object-cover" />
+      ) : (
+        <div className={`flex h-28 w-full items-center justify-center ${ring.bg}`} aria-hidden="true">
+          <Icon className="text-5xl text-white/80 dark:text-slate-950/70" />
+        </div>
+      )}
+      <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-black text-white">
+        <FaFire aria-hidden="true" className="text-orange-400" /> #{posicao}
+      </span>
+
+      <div className="flex flex-1 flex-col p-3">
+        <span className={`inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-white dark:text-slate-950 ${ring.bg}`}>
+          <Icon aria-hidden="true" /> {ring.label}
+        </span>
+        <h3 className="mt-2 line-clamp-2 font-bold leading-snug text-foreground">{missao.title}</h3>
+        <p className="mt-1 flex items-center gap-1 truncate text-xs text-foreground-muted">
+          <FaLocationDot aria-hidden="true" className="shrink-0" /> {missao.location}
+        </p>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs font-bold">
+          <span className="flex items-center gap-1 text-primary-text">
+            <FaUsers aria-hidden="true" /> {totalProtetores(missao)}
+          </span>
+          {missao.prazo && <SeloPrazo prazo={missao.prazo} />}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+// Início do app: resumo do protetor, atalhos, mural de missões em alta, comunidade e ranking.
 export default function Home() {
-  const contentRef = useRef(null);
+  const { usuario, perfil, carregando } = useAuth();
+  const [missoes, setMissoes] = useState(null);
+  const [posts, setPosts] = useState(null);
+  const [top, setTop] = useState(null);
+  const [versao, setVersao] = useState(0);
+
+  useEffect(() => {
+    listarMissoes().then(setMissoes).catch(() => setMissoes([]));
+    ranking('semanal').then((lista) => setTop(lista.slice(0, 3))).catch(() => setTop([]));
+  }, [versao]);
+
+  useEffect(() => ouvirFeed(3, setPosts, () => setPosts([])), []);
+
+  const emAlta = useMemo(() => {
+    if (!missoes) return null;
+    const agora = Date.now();
+    return missoes
+      .filter(aceitaProtetores)
+      .sort((a, b) => pontuacaoMissao(b, agora) - pontuacaoMissao(a, agora))
+      .slice(0, 8);
+  }, [missoes]);
+
+  const pertoDeVoce = useMemo(() => {
+    const cidade = perfil?.cidade?.trim().toLowerCase();
+    if (!missoes || !cidade) return [];
+    return missoes.filter((m) => aceitaProtetores(m) && (m.location || '').toLowerCase().includes(cidade)).slice(0, 3);
+  }, [missoes, perfil?.cidade]);
+
+  const dica = DICAS[Number(hoje().replaceAll('-', '')) % DICAS.length];
+  const nivel = perfil ? nivelDe(perfil.xp) : null;
+  const primeiroNome = perfil?.nome?.split(' ')[0];
+
+  const atalhos = [
+    { to: '/denuncia', Icon: FaBullhorn, rotulo: 'Denunciar', cor: 'bg-ring-fire text-white' },
+    { to: '/missoes', Icon: FaLeaf, rotulo: 'Missões', cor: 'bg-ring-earth text-white' },
+    { to: '/feed', Icon: FaComments, rotulo: 'Comunidade', cor: 'bg-ring-water text-white' },
+    { to: usuario ? '/time' : '/ranking', Icon: usuario ? FaUsers : FaTrophy, rotulo: usuario ? 'Meu time' : 'Ranking', cor: 'bg-ring-heart text-white' },
+  ];
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Início" />
 
-      <IonContent ref={contentRef} fullscreen>
-        <main id="conteudo">
-          {/* Apresentação principal da plataforma e atalhos para as ações mais importantes. */}
-          <section className="relative isolate overflow-hidden border-b border-border">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-              <div className="absolute -left-24 -top-32 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
-              <div className="absolute -right-24 top-20 h-96 w-96 rounded-full bg-ring-earth/15 blur-3xl" />
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,var(--border)_1px,transparent_0)] bg-size-[28px_28px] opacity-60" />
+      <IonContent fullscreen>
+        <IonRefresher
+          slot="fixed"
+          onIonRefresh={(e) => {
+            setVersao((v) => v + 1);
+            setTimeout(() => e.detail.complete(), 700);
+          }}
+        >
+          <IonRefresherContent />
+        </IonRefresher>
+
+        <main id="conteudo" className="mx-auto max-w-2xl space-y-7 pb-28 pt-4">
+          {/* Cartão de boas-vindas */}
+          <section className="px-4">
+            <div className="relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-[#0077B6] via-[#023E8A] to-[#2E7D32] p-5 text-white shadow-xl shadow-primary/20">
+              <div aria-hidden="true" className="absolute -right-10 -top-10 -z-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+
+              {!carregando && usuario && perfil ? (
+                <>
+                  <div className="flex items-center gap-3">
+                    <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-white/80">Olá,</p>
+                      <p className="truncate font-display text-xl font-black">{primeiroNome}!</p>
+                    </div>
+                    <span className="rounded-full bg-white/15 px-2 py-1">
+                      <Foguinho dias={perfil.sequenciaAtual} />
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-baseline justify-between text-sm">
+                    <span className="font-bold">Nível {nivel.numero} · {nivel.nome}</span>
+                    <span className="text-white/80">{perfil.xp} XP</span>
+                  </div>
+                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Progresso de nível" aria-valuenow={Math.round(nivel.progresso * 100)} aria-valuemin={0} aria-valuemax={100}>
+                    <div className="h-full rounded-full bg-white animate-encher" style={{ width: `${Math.max(4, nivel.progresso * 100)}%` }} />
+                  </div>
+                  {nivel.proximo && (
+                    <p className="mt-2 text-xs text-white/80">Faltam {nivel.faltam} XP para {nivel.proximo.nome}</p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-bold uppercase tracking-widest text-white/80">Protetores da Terra</p>
+                  <h2 className="mt-1 text-2xl font-black leading-tight">O poder é de vocês. Proteja a Terra.</h2>
+                  <p className="mt-2 text-sm text-white/85">Denuncie crimes ambientais, participe de missões e ganhe XP com a comunidade.</p>
+                  <div className="mt-4 flex gap-2">
+                    <Link to="/login" className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-sm font-bold text-[#005F73]">
+                      <FaRightToBracket aria-hidden="true" /> Entrar
+                    </Link>
+                    <Link to="/login?modo=cadastrar" className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-white/50 py-2.5 text-sm font-bold text-white">
+                      <FaUserPlus aria-hidden="true" /> Criar conta
+                    </Link>
+                  </div>
+                </>
+              )}
             </div>
+          </section>
 
-            <div className="mx-auto grid max-w-6xl items-center gap-14 px-6 py-16 md:py-24 lg:grid-cols-[1.1fr_0.9fr]">
-              <div className="space-y-7 text-center animate-fadeIn lg:text-left">
-                <SeloProtetores />
+          {/* Atalhos */}
+          <nav aria-label="Atalhos" className="grid grid-cols-4 gap-2 px-4">
+            {atalhos.map(({ to, Icon, rotulo, cor }) => (
+              <Link key={rotulo} to={to} className="flex flex-col items-center gap-1.5 rounded-2xl py-1 active:scale-95">
+                <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-xl shadow-md dark:text-slate-950 ${cor}`}>
+                  <Icon aria-hidden="true" />
+                </span>
+                <span className="text-xs font-bold text-foreground">{rotulo}</span>
+              </Link>
+            ))}
+          </nav>
 
-                <h1 className="text-4xl font-black leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-                  O Poder é de Vocês.{' '}
-                  <span className="bg-linear-to-r from-primary-dark via-primary to-ring-earth bg-clip-text text-transparent">
-                    Proteja a Terra.
-                  </span>
-                </h1>
-
-                <p className="mx-auto max-w-xl text-lg leading-relaxed text-foreground-muted lg:mx-0">
-                  Plataforma comunitária para catalogar missões ecológicas, denunciar crimes ambientais e mobilizar ações de preservação na sua região.
-                </p>
-
-                {/* Ações principais: consultar missões ou registrar uma denúncia. */}
-                <div className="flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
-                  <Link
-                    to="/missoes"
-                    className="group inline-flex items-center justify-center gap-2 rounded-xl bg-primary-dark px-7 py-3.5 text-base font-bold text-white shadow-lg shadow-primary/25 transition hover:brightness-110 active:scale-[.98] dark:text-slate-950"
-                  >
-                    Explorar Painel de Missões
-                    <FaArrowRight aria-hidden="true" className="transition-transform group-hover:translate-x-1" />
-                  </Link>
-                  <Link
-                    to="/denuncia"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-primary-text/40 bg-card px-7 py-3.5 text-base font-bold text-primary-text transition hover:border-primary-text hover:bg-primary/5"
-                  >
-                    Registrar uma Denúncia
-                  </Link>
-                </div>
-
-                <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-foreground-muted lg:justify-start">
-                  {['Gratuito e comunitário', 'Dados salvos no Firebase', 'Acessível (WCAG AA)'].map((item) => (
-                    <li key={item} className="flex items-center gap-2">
-                      <FaCircleCheck aria-hidden="true" className="text-accent-text" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+          {/* Mural: missões em alta */}
+          <section aria-labelledby="titulo-alta">
+            <div id="titulo-alta">
+              <TituloSecao Icon={FaFire} cor="text-orange-500" titulo="Missões em alta" link="/missoes" />
+            </div>
+            {emAlta === null ? (
+              <div className="flex gap-3 overflow-hidden px-4" aria-busy="true">
+                {[0, 1].map((i) => <div key={i} className="h-60 w-64 shrink-0 animate-pulse rounded-2xl bg-foreground/10" />)}
               </div>
+            ) : emAlta.length === 0 ? (
+              <div className="mx-4 rounded-2xl border border-dashed border-border p-5 text-center text-sm text-foreground-muted">
+                Nenhuma missão ativa agora.{' '}
+                <Link to="/denuncia" className="font-bold text-primary-text">Registre a primeira denúncia</Link>.
+              </div>
+            ) : (
+              <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none]">
+                {emAlta.map((m, i) => <CartaoMissaoAlta key={m.id} missao={m} posicao={i + 1} />)}
+              </div>
+            )}
+          </section>
 
-              {/* Ilustração: o planeta cercado pelos cinco anéis. */}
-              <div className="relative mx-auto aspect-square w-full max-w-[340px] sm:max-w-[420px]" aria-hidden="true">
-                <div className="absolute inset-[6%] rounded-full border-2 border-dashed border-primary/25 animate-orbit" />
-                <div className="absolute inset-[24%] rounded-full bg-primary/25 blur-3xl" />
-                <div className="absolute inset-[17%]">
-                  <AsciiGlobe />
-                </div>
-                {RINGS.map((ring, i) => {
+          {/* Missões na cidade do protetor */}
+          {pertoDeVoce.length > 0 && (
+            <section>
+              <TituloSecao Icon={FaLocationDot} titulo={`Em ${perfil.cidade}`} />
+              <ul className="mx-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                {pertoDeVoce.map((m) => {
+                  const ring = getRing(m.ring);
                   const Icon = ring.Icon;
                   return (
-                    <div key={ring.id} className={`absolute flex flex-col items-center gap-1.5 ${ORBIT[i]}`}>
-                      <span className={`flex h-14 w-14 items-center justify-center rounded-2xl text-xl text-white shadow-xl ring-4 ring-background sm:h-16 sm:w-16 sm:text-2xl ${ring.bg}`}>
-                        <Icon />
-                      </span>
-                      <span className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-bold text-foreground shadow-sm">
-                        {ring.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* Números de impacto apresentados em quatro indicadores. */}
-          <section className="border-b border-border bg-card" aria-label="Números de impacto">
-            <FaixaEstatisticas />
-          </section>
-
-          {/* Apresenta os anéis a partir dos dados centralizados em lib/rings. */}
-          <section className="mx-auto max-w-6xl space-y-12 px-6 py-20">
-            <SectionHeading
-              eyebrow="Os cinco anéis"
-              title="Escolha seu Anel Mágico"
-              desc="Cada elemento guia uma frente estratégica de combate ambiental."
-            />
-
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
-              {RINGS.map((ring) => {
-                const Icon = ring.Icon;
-                return (
-                  <article
-                    key={ring.id}
-                    className="group relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10"
-                  >
-                    <span className={`absolute inset-x-0 top-0 h-1 ${ring.bg}`} aria-hidden="true" />
-                    <span className={`flex h-12 w-12 items-center justify-center rounded-xl text-xl text-white shadow-md transition-transform group-hover:scale-110 dark:text-slate-950 ${ring.bg}`}>
-                      <Icon aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-5 text-lg font-bold text-foreground">{ring.label}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-foreground-muted">{ring.desc}</p>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Como funciona */}
-          <section className="border-y border-border bg-card/60">
-            <div className="mx-auto max-w-6xl space-y-12 px-6 py-20">
-              <SectionHeading
-                eyebrow="Como funciona"
-                title="Da denúncia à ação em três passos"
-                desc="Um fluxo simples para transformar o que você vê em mobilização da comunidade."
-              />
-
-              <ol className="grid gap-6 md:grid-cols-3">
-                {STEPS.map((step, i) => {
-                  const Icon = step.Icon;
-                  return (
-                    <li key={step.title} className="relative rounded-2xl border border-border bg-background p-7">
-                      <span aria-hidden="true" className="absolute right-6 top-4 font-display text-5xl font-black text-primary/15">
-                        0{i + 1}
-                      </span>
-                      <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-xl text-primary-text">
-                        <Icon aria-hidden="true" />
-                      </span>
-                      <h3 className="mt-5 text-lg font-bold text-foreground">{step.title}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-foreground-muted">{step.desc}</p>
+                    <li key={m.id}>
+                      <Link to={`/missao?id=${m.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-foreground/5">
+                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white dark:text-slate-950 ${ring.bg}`}>
+                          <Icon aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-bold text-foreground">{m.title}</span>
+                          <span className="block truncate text-xs text-foreground-muted">{m.location}</span>
+                        </span>
+                        <span className="shrink-0 text-xs font-bold text-primary-text">{totalProtetores(m)} <FaUsers aria-hidden="true" className="inline" /></span>
+                      </Link>
                     </li>
                   );
                 })}
-              </ol>
+              </ul>
+            </section>
+          )}
+
+          {/* Prévia da comunidade */}
+          <section>
+            <TituloSecao Icon={FaComments} titulo="Na comunidade" link="/feed" />
+            <div className="mx-4 overflow-hidden rounded-2xl border border-border bg-card">
+              {posts === null ? (
+                <div className="h-24 animate-pulse bg-foreground/5" aria-busy="true" />
+              ) : posts.length === 0 ? (
+                <Link to="/feed" className="block p-5 text-center text-sm text-foreground-muted">
+                  Ninguém publicou ainda. <span className="font-bold text-primary-text">Seja o primeiro!</span>
+                </Link>
+              ) : (
+                posts.map((p) => (
+                  <Link key={p.id} to={`/post?id=${p.id}`} className="flex gap-3 border-b border-border px-4 py-3 last:border-b-0 active:bg-foreground/5">
+                    <Avatar nome={p.autorNome} anel={p.autorAnel} fotoId={p.autorAvatarId} tamanho="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex gap-1.5 text-sm">
+                        <span className="truncate font-bold text-foreground">{p.autorNome}</span>
+                        <span className="shrink-0 text-foreground-muted">· {tempoRelativo(p.criadoEm)}</span>
+                      </span>
+                      <span className="line-clamp-2 text-sm text-foreground">{p.texto || '📷 Publicou uma foto'}</span>
+                    </span>
+                    {p.imagemId && <ImagemSalva id={p.imagemId} aria-hidden="true" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
+                  </Link>
+                ))
+              )}
             </div>
           </section>
 
-          {/* Chamada final */}
-          <section className="mx-auto max-w-6xl px-6 pt-20">
-            <div className="relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-[#0077B6] via-[#023E8A] to-[#2E7D32] px-8 py-14 text-center shadow-2xl sm:px-16">
-              <div aria-hidden="true" className="absolute -right-16 -top-16 -z-10 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
-              <div aria-hidden="true" className="absolute -bottom-20 -left-10 -z-10 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
-
-              <FaShieldHeart aria-hidden="true" className="mx-auto text-4xl text-white/90" />
-              <h2 className="mt-4 text-3xl font-black text-white sm:text-4xl">Viu algo errado na sua região?</h2>
-              <p className="mx-auto mt-3 max-w-xl text-white/85">
-                Registre uma denúncia em poucos minutos e transforme-a em uma missão da comunidade.
+          {/* Pódio da semana */}
+          <section>
+            <TituloSecao Icon={FaTrophy} cor="text-amber-500" titulo="Destaques da semana" link="/ranking" rotuloLink="Ranking" />
+            {top === null ? (
+              <div className="mx-4 h-20 animate-pulse rounded-2xl bg-foreground/10" />
+            ) : top.length === 0 ? (
+              <p className="mx-4 rounded-2xl border border-dashed border-border p-4 text-center text-sm text-foreground-muted">
+                Ninguém pontuou esta semana ainda. Que tal ser o primeiro?
               </p>
-              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                <Link
-                  to="/denuncia"
-                  className="rounded-xl bg-white px-7 py-3.5 font-bold text-[#005F73] shadow-lg transition hover:bg-white/90"
-                >
-                  Registrar Denúncia
-                </Link>
-                <Link
-                  to="/missoes"
-                  className="rounded-xl border-2 border-white/40 px-7 py-3.5 font-bold text-white transition hover:bg-white/10"
-                >
-                  Ver Missões Ativas
-                </Link>
-              </div>
+            ) : (
+              <ol className="mx-4 grid grid-cols-3 gap-2">
+                {top.map((p, i) => (
+                  <li key={p.uid || p.id || i} className="flex flex-col items-center rounded-2xl border border-border bg-card px-2 py-3 text-center">
+                    <span className="text-lg" aria-label={`${i + 1}º lugar`}>{['🥇', '🥈', '🥉'][i]}</span>
+                    <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} tamanho="md" className="mt-1" />
+                    <span className="mt-1.5 w-full truncate text-xs font-bold text-foreground">{p.nome}</span>
+                    <span className="text-[11px] font-semibold text-accent-text">{p.xpPeriodo} XP</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          {/* Dica do dia */}
+          <section className="mx-4 flex gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <FaLightbulb aria-hidden="true" className="mt-0.5 shrink-0 text-xl text-amber-500" />
+            <div>
+              <h2 className="text-sm font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">Dica do dia</h2>
+              <p className="mt-1 text-sm leading-relaxed text-foreground">{dica}</p>
             </div>
+          </section>
+
+          {/* Impacto da plataforma */}
+          <section aria-label="Números de impacto" className="mx-4 overflow-hidden rounded-2xl border border-border bg-card">
+            <FaixaEstatisticas />
           </section>
         </main>
-
-        
       </IonContent>
-
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

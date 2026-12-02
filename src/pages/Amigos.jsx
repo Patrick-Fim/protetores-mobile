@@ -15,8 +15,7 @@ import { useAmigos } from '../context/AmigosContext';
 import { buscarProtetores } from '../lib/servicos';
 import { getRing } from '../lib/rings';
 import { nivelDe } from '../lib/gamificacao';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import PageHeader from '../components/PageHeader';
 import Avatar from '../components/Avatar';
 import Button from '../components/Button';
@@ -48,7 +47,7 @@ function LinhaProtetor({ perfil, children }) {
 
 function ListaVazia({ Icon, titulo, texto }) {
   return (
-    <div className="px-6 py-14 text-center">
+    <div className="px-4 py-5 text-center">
       <Icon aria-hidden="true" className="mx-auto text-3xl text-primary/40" />
       <p className="mt-3 font-bold text-foreground">{titulo}</p>
       <p className="mt-1 text-sm text-foreground-muted">{texto}</p>
@@ -86,11 +85,11 @@ export default function Amigos() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Amigos" voltar="/perfil" />
 
       <IonContent ref={contentRef} fullscreen>
         {carregando || !usuario ? (
-          <main id="conteudo" className="mx-auto max-w-4xl px-6 py-16" aria-busy="true">
+          <main id="conteudo" className="mx-auto max-w-4xl px-4 py-5" aria-busy="true">
             <div className="h-64 animate-pulse rounded-2xl bg-foreground/10" />
           </main>
         ) : (
@@ -101,7 +100,7 @@ export default function Amigos() {
               description="Adicione amigos para conversar em particular pelo balão de chat e acompanhar quem está protegendo o planeta com você."
             />
 
-            <div className="mx-auto max-w-4xl space-y-6 px-6 py-10">
+            <div className="mx-auto max-w-4xl space-y-6 px-4 py-5">
               <div className="flex flex-wrap gap-2" role="group" aria-label="Seções de amigos">
                 {ABAS.map(({ id, rotulo, Icon }) => (
                   <button
@@ -209,8 +208,6 @@ export default function Amigos() {
           </main>
         )}
       </IonContent>
-
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

@@ -1,0 +1,55 @@
+// Regras do Firestore para o Feed da comunidade (coleção "posts").
+// Cole este bloco DENTRO de `match /databases/{database}/documents { ... }`
+// nas regras do projeto (Firebase Console > Firestore Database > Regras) e publique.
+//
+// Se a função signedIn() já existir nas suas regras, não duplique.
+
+function signedIn() {
+  return request.auth != null;
+}
+
+match /posts/{postId} {
+  allow read: if true;
+
+  // Criar: só em nome próprio, com contadores zerados.
+  allow create: if signedIn()
+    && request.resource.data.autorUid == request.auth.uid
+    && request.resource.data.texto is string
+    && request.resource.data.texto.size() <= 500
+    && request.resource.data.curtidas.size() == 0
+    && request.resource.data.totalCurtidas == 0
+    && request.resource.data.totalComentarios == 0;
+
+  // Apagar: só o autor.
+  allow delete: if signedIn() && resource.data.autorUid == request.auth.uid;
+
+  // Atualizar: qualquer protetor logado pode
+  //  - curtir/descurtir (só mexe no próprio uid dentro de "curtidas"), ou
+  //  - alterar o contador de comentários em 1 (feito junto com o comentário).
+  allow update: if signedIn() && (
+    (
+      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['curtidas', 'totalCurtidas'])
+      && request.resource.data.curtidas.toSet().difference(resource.data.curtidas.toSet())
+           .union(resource.data.curtidas.toSet().difference(request.resource.data.curtidas.toSet()))
+           == [request.auth.uid].toSet()
+      && request.resource.data.totalCurtidas == request.resource.data.curtidas.size()
+    ) || (
+      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalComentarios'])
+      && (request.resource.data.totalComentarios - resource.data.totalComentarios) in [1, -1]
+      && request.resource.data.totalComentarios >= 0
+    )
+  );
+
+  match /comentarios/{comentarioId} {
+    allow read: if true;
+    allow create: if signedIn()
+      && request.resource.data.autorUid == request.auth.uid
+      && request.resource.data.texto is string
+      && request.resource.data.texto.size() > 0
+      && request.resource.data.texto.size() <= 280;
+    allow delete: if signedIn() && resource.data.autorUid == request.auth.uid;
+  }
+}
+
+// As imagens das publicações vão para a coleção "imagens" com formato "chat".
+// Se a sua regra de "imagens" limita os formatos aceitos, inclua 'chat' na lista.

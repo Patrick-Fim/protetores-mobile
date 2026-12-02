@@ -23,8 +23,7 @@ import { RINGS, getRing, STATUS_STYLES } from '../lib/rings';
 import { XP, nivelDe } from '../lib/gamificacao';
 import { ehMembro, totalProtetores, validarCamposMissao, aceitaProtetores, missaoConcluida } from '../lib/missoes';
 import { obterMissao, editarMissao, excluirMissao, acaoMissao, encerrarMissao } from '../lib/servicos';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import BotaoAmizade from '../components/BotaoAmizade';
 import ImagemSalva from '../components/ImagemSalva';
 import { hoje } from '../lib/datas';
@@ -225,7 +224,7 @@ export default function Missao() {
   const renderConteudo = () => {
     if (carregando) {
       return (
-        <main id="conteudo" className="mx-auto max-w-6xl space-y-6 px-6 py-10" aria-busy="true">
+        <main id="conteudo" className="mx-auto max-w-6xl space-y-6 px-4 py-5" aria-busy="true">
           <span className="sr-only">Carregando missão...</span>
           <div className="h-56 animate-pulse rounded-3xl bg-foreground/10" />
           <div className="h-96 animate-pulse rounded-2xl bg-foreground/10" />
@@ -235,7 +234,7 @@ export default function Missao() {
 
     if (erro || !dados) {
       return (
-        <main id="conteudo" className="mx-auto max-w-xl px-6 py-20 text-center">
+        <main id="conteudo" className="mx-auto max-w-xl px-4 py-5 text-center">
           <FaTriangleExclamation aria-hidden="true" className="mx-auto text-4xl text-danger-text" />
           <h1 className="mt-4 text-2xl font-black text-foreground">{erro || 'Missão não encontrada.'}</h1>
           <Link to="/missoes" className="mt-6 inline-flex items-center gap-2 font-bold text-primary-text hover:underline">
@@ -302,7 +301,7 @@ export default function Missao() {
     }
 
     return (
-      <main id="conteudo" className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      <main id="conteudo" className="mx-auto max-w-6xl space-y-6 px-4 py-5">
         <Link to="/missoes" className="inline-flex items-center gap-2 text-sm font-bold text-primary-text hover:underline">
           <FaArrowLeft aria-hidden="true" /> Voltar às missões
         </Link>
@@ -452,11 +451,10 @@ export default function Missao() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Missão" voltar="/missoes" />
       <IonContent ref={contentRef} fullscreen>
         {renderConteudo()}
       </IonContent>
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

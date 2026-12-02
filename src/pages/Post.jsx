@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { IonContent, IonFooter, IonPage } from '@ionic/react';
+import { FaPaperPlane, FaTrash } from 'react-icons/fa6';
+import AppHeader from '../components/AppHeader';
+import Avatar from '../components/Avatar';
+import PostCard from '../components/PostCard';
+import Aviso, { useAviso } from '../components/Aviso';
+import { FEED, apagarComentario, comentar, ouvirComentarios, ouvirPost } from '../lib/feed';
+import { getRing } from '../lib/rings';
+import { tempoRelativo } from '../lib/datas';
+import { useAuth } from '../context/AuthContext';
+
+// Uma publicação com todos os comentários e a caixa para comentar.
+export default function Post() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const id = new URLSearchParams(location.search).get('id') || '';
+  const { usuario, perfil } = useAuth();
+  const [post, setPost] = useState(undefined);
+  const [comentarios, setComentarios] = useState([]);
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [aviso, mostrarAviso, fecharAviso] = useAviso();
+
+  useEffect(() => {
+    if (!id) return undefined;
+    setPost(undefined);
+    const pararPost = ouvirPost(id, setPost, () => setPost(null));
+    const pararComentarios = ouvirComentarios(id, setComentarios);
+    return () => {
+      pararPost();
+      pararComentarios();
+    };
+  }, [id]);
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    if (!texto.trim() || enviando) return;
+    try {
+      setEnviando(true);
+      await comentar(id, texto, perfil);
+      setTexto('');
+    } catch (erro) {
+      mostrarAviso('erro', erro.message);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const apagar = async (comentario) => {
+    if (!window.confirm('Apagar este comentário?')) return;
+    try {
+      await apagarComentario(id, comentario);
+    } catch (erro) {
+      mostrarAviso('erro', erro.message);
+    }
+  };
+
+  return (
+    <IonPage>
+      <AppHeader titulo="Publicação" voltar="/feed" />
+
+      <IonContent fullscreen>
+        <main id="conteudo" className="mx-auto max-w-2xl pb-6">
+          {post === undefined && (
+            <div className="h-40 animate-pulse bg-foreground/5" aria-busy="true">
+              <span className="sr-only">Carregando publicação...</span>
+            </div>
+          )}
+
+          {(post === null || !id) && (
+            <div className="px-6 py-16 text-center">
+              <p className="font-bold text-foreground">Esta publicação não existe mais.</p>
+              <Link to="/feed" className="mt-3 inline-block font-bold text-primary-text">Voltar para a comunidade</Link>
+            </div>
+          )}
+
+          {post && (
+            <>
+              <PostCard
+                post={post}
+                completo
+                onErro={(m) => mostrarAviso('erro', m)}
+                onApagado={() => navigate('/feed', { replace: true })}
+              />
+
+              <h2 className="px-4 pb-1 pt-4 text-sm font-bold uppercase tracking-wider text-foreground-muted">
+                Comentários
+              </h2>
+
+              {comentarios.length === 0 ? (
+                <p className="px-4 py-6 text-sm text-foreground-muted">Nenhum comentário ainda. Comece a conversa!</p>
+              ) : (
+                <ul>
+                  {comentarios.map((c) => {
+                    const ring = getRing(c.autorAnel);
+                    return (
+                      <li key={c.id} className="flex gap-3 border-b border-border px-4 py-3">
+                        <Avatar nome={c.autorNome} anel={c.autorAnel} fotoId={c.autorAvatarId} tamanho="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-1.5 text-sm">
+                            <span className="truncate font-bold text-foreground">{c.autorNome}</span>
+                            <span className={`h-2 w-2 shrink-0 rounded-full ${ring.bg}`} aria-hidden="true" />
+                            <span className="shrink-0 text-foreground-muted">· {tempoRelativo(c.criadoEm)}</span>
+                          </p>
+                          <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-foreground">{c.texto}</p>
+                        </div>
+                        {usuario?.uid === c.autorUid && (
+                          <button
+                            type="button"
+                            onClick={() => apagar(c)}
+                            aria-label="Apagar comentário"
+                            className="h-8 w-8 shrink-0 cursor-pointer rounded-full text-foreground-muted active:bg-foreground/10"
+                          >
+                            <FaTrash aria-hidden="true" className="mx-auto" />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </main>
+      </IonContent>
+
+      {post && (
+        <IonFooter className="ion-no-border">
+          {usuario ? (
+            <form onSubmit={enviar} className="flex items-end gap-2 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              <label htmlFor="comentario" className="sr-only">Escreva um comentário</label>
+              <textarea
+                id="comentario"
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                maxLength={FEED.limiteComentario}
+                rows={1}
+                placeholder="Escreva um comentário..."
+                className="max-h-28 min-h-10 flex-1 resize-none rounded-2xl border border-border bg-background px-4 py-2 text-[16px] text-foreground focus:border-primary focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!texto.trim() || enviando}
+                aria-label="Enviar comentário"
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white disabled:opacity-40 dark:text-slate-950"
+              >
+                <FaPaperPlane aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
+            <div className="border-t border-border bg-card px-4 py-3 text-center text-sm">
+              <Link to={`/login?voltar=/post?id=${id}`} className="font-bold text-primary-text">Entre para comentar</Link>
+            </div>
+          )}
+        </IonFooter>
+      )}
+
+      <Aviso aviso={aviso} onFechar={fecharAviso} />
+    </IonPage>
+  );
+}

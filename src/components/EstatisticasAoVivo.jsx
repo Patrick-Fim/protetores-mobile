@@ -56,14 +56,14 @@ export function FaixaEstatisticas() {
   ];
 
   return (
-    <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-6 py-10 md:grid-cols-4" aria-busy={!dados}>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-5 px-4 py-5" aria-busy={!dados}>
       {itens.map((item) => (
         <div
           key={item.label}
-          className="flex flex-col-reverse text-center md:border-l md:border-border md:pl-8 md:text-left md:first:border-l-0 md:first:pl-0"
+          className="flex flex-col-reverse text-center"
         >
-          <dt className="mt-1 text-sm font-semibold text-foreground-muted">{item.label}</dt>
-          <dd className="font-display text-3xl font-black text-foreground sm:text-4xl">
+          <dt className="mt-0.5 text-xs font-semibold text-foreground-muted">{item.label}</dt>
+          <dd className="font-display text-2xl font-black text-foreground">
             {item.valor === undefined ? (
               <span className="inline-block h-9 w-16 animate-pulse rounded-lg bg-foreground/10 align-middle" />
             ) : (

@@ -31,6 +31,36 @@
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }
+
+  /* App: itens de grade/flex podem encolher, então textos longos (truncate) não alargam a tela. */
+  .grid > *, .flex > * {
+    min-width: 0;
+  }
+
+  /* Nada de rolagem para os lados nas telas. */
+  ion-content main {
+    overflow-x: clip;
+  }
+
+  /* Toque no app: sem o destaque azul do Android e sem seleção acidental em botões. */
+  a, button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, [role="tab"] {
+    user-select: none;
+  }
+}
+
+/* Barra de abas no padrão do app. */
+ion-tab-bar {
+  --background: color-mix(in srgb, var(--card) 92%, transparent);
+  --border: 1px solid var(--border);
+  --color: var(--foreground-muted);
+  --color-selected: var(--primary-text);
+  backdrop-filter: blur(12px);
+}
+ion-tab-button {
+  font-weight: 700;
 }
 
 ::selection {

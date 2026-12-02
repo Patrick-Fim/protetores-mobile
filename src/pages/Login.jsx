@@ -20,8 +20,7 @@ import {
 } from 'react-icons/fa6';
 import { auth } from '../lib/firebaseAuth';
 import { useAuth } from '../context/AuthContext';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import Button from '../components/Button';
 import AsciiGlobe from '../components/AsciiGlobe';
 
@@ -71,7 +70,9 @@ export default function Login() {
   const location = useLocation();
   const { usuario, carregando, definirNomePendente } = useAuth();
 
-  const [modo, setModo] = useState('entrar');
+  const [modo, setModo] = useState(() =>
+    new URLSearchParams(location.search).get('modo') === 'cadastrar' ? 'cadastrar' : 'entrar'
+  );
   const [campos, setCampos] = useState({ nome: '', email: '', senha: '', confirmarSenha: '' });
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
@@ -169,10 +170,10 @@ export default function Login() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Entrar" voltar="/" semPerfil />
 
       <IonContent ref={contentRef} fullscreen>
-        <main id="conteudo" className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-12 md:py-16 lg:grid-cols-2">
+        <main id="conteudo" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-5 md:py-16 lg:grid-cols-2">
           {/* Painel da marca */}
           <section className="relative isolate hidden overflow-hidden rounded-3xl bg-linear-to-br from-[#03045E] via-[#023E8A] to-[#14532D] p-10 text-white shadow-2xl lg:block">
             <div aria-hidden="true" className="absolute -right-20 -top-20 -z-10 h-72 w-72 rounded-full bg-[#00B4D8]/25 blur-3xl" />
@@ -318,8 +319,6 @@ export default function Login() {
           </section>
         </main>
       </IonContent>
-
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

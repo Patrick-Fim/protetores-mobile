@@ -7,8 +7,7 @@ import { useAmigos } from '../context/AmigosContext';
 import { getRing } from '../lib/rings';
 import { nivelDe } from '../lib/gamificacao';
 import { membrosDoTime, rankingElementos } from '../lib/servicos';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import BotaoAmizade from '../components/BotaoAmizade';
 
@@ -39,7 +38,7 @@ export default function Time() {
   const renderConteudo = () => {
     if (carregando || !usuario || !perfil) {
       return (
-        <main id="conteudo" className="mx-auto max-w-6xl px-6 py-16" aria-busy="true">
+        <main id="conteudo" className="mx-auto max-w-6xl px-4 py-5" aria-busy="true">
           <div className="h-64 animate-pulse rounded-3xl bg-foreground/10" />
         </main>
       );
@@ -49,7 +48,7 @@ export default function Time() {
     const Icon = ring.Icon;
 
     return (
-      <main id="conteudo" className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      <main id="conteudo" className="mx-auto max-w-6xl space-y-6 px-4 py-5">
         <section className={`relative overflow-hidden rounded-3xl p-8 text-white shadow-xl dark:text-slate-950 ${ring.bg}`}>
           <Icon aria-hidden="true" className="absolute -right-6 -top-6 text-[10rem] opacity-15" />
           <p className="text-xs font-black uppercase tracking-[0.2em] opacity-90">Meu time</p>
@@ -134,11 +133,10 @@ export default function Time() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Meu time" voltar="/perfil" />
       <IonContent ref={contentRef} fullscreen>
         {renderConteudo()}
       </IonContent>
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

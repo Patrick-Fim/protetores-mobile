@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import { useAuth } from '../context/AuthContext';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import CelebracaoAnel from '../components/CelebracaoAnel';
 import { XP } from '../lib/gamificacao';
 import Button from '../components/Button';
@@ -169,7 +168,7 @@ export default function Denuncia() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Nova denúncia" voltar="/missoes" />
 
       <IonContent ref={contentRef} fullscreen>
         {carregando || !usuario ? (
@@ -179,7 +178,7 @@ export default function Denuncia() {
               title="Registrar Ocorrência Ambiental"
               description="Preencha os campos abaixo para catalogar um crime ou demanda ecológica na sua região. A denúncia passará a integrar o Painel de Missões."
             />
-            <div className="mx-auto max-w-6xl px-6 py-10">
+            <div className="mx-auto max-w-6xl px-4 py-5">
               {carregando ? (
                 <div className="h-64 animate-pulse rounded-2xl bg-foreground/10" aria-busy="true">
                   <span className="sr-only">Carregando...</span>
@@ -213,7 +212,7 @@ export default function Denuncia() {
               description="Preencha os campos abaixo para catalogar um crime ou demanda ecológica na sua região. A denúncia passará a integrar o Painel de Missões."
             />
 
-            <div className="mx-auto grid max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[1fr_320px]">
+            <div className="mx-auto grid max-w-6xl gap-5 px-4 py-5 lg:grid-cols-[1fr_320px]">
               <div className="space-y-6">
                 {successMessage && (
                   <div role="status" className="flex gap-4 rounded-2xl border border-accent/30 bg-accent/10 p-5 animate-fadeIn">
@@ -235,7 +234,7 @@ export default function Denuncia() {
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} noValidate className="space-y-8 rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
+                <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
                   <section className="space-y-5">
                     <h2 className="text-lg font-bold text-foreground">Seus dados</h2>
                     <div className="grid gap-5 sm:grid-cols-2">
@@ -439,8 +438,6 @@ export default function Denuncia() {
           </main>
         )}
       </IonContent>
-
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

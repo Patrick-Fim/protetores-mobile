@@ -9,7 +9,7 @@ import {
   setupIonicReact,
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { compass, leaf, megaphone, person, trophy } from 'ionicons/icons';
+import { chatbubbles, compass, leaf, person, trophy } from 'ionicons/icons';
 import { Navigate, Route } from 'react-router-dom';
 
 import { AuthProvider } from './context/AuthContext';
@@ -26,8 +26,8 @@ import Time from './pages/Time';
 import Amigos from './pages/Amigos';
 import Perfil from './pages/Perfil';
 import Login from './pages/Login';
-import Componentes from './pages/Componentes';
-import Estilo from './pages/Estilo';
+import Feed from './pages/Feed';
+import Post from './pages/Post';
 
 import './styles/globals.css';
 
@@ -49,8 +49,8 @@ const App = () => (
               <Route path="/amigos" element={<Amigos />} />
               <Route path="/perfil" element={<Perfil />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/componentes" element={<Componentes />} />
-              <Route path="/estilo" element={<Estilo />} />
+              <Route path="/feed" element={<Feed />} />
+              <Route path="/post" element={<Post />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </IonRouterOutlet>
 
@@ -63,9 +63,9 @@ const App = () => (
                 <IonIcon aria-hidden="true" icon={leaf} />
                 <IonLabel>Missões</IonLabel>
               </IonTabButton>
-              <IonTabButton tab="denuncia" href="/denuncia">
-                <IonIcon aria-hidden="true" icon={megaphone} />
-                <IonLabel>Denunciar</IonLabel>
+              <IonTabButton tab="feed" href="/feed">
+                <IonIcon aria-hidden="true" icon={chatbubbles} />
+                <IonLabel>Comunidade</IonLabel>
               </IonTabButton>
               <IonTabButton tab="ranking" href="/ranking">
                 <IonIcon aria-hidden="true" icon={trophy} />
