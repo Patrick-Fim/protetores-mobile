@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+
 import ScrollToTop from '../components/ScrollToTop';
 import AsciiGlobe from '../components/AsciiGlobe';
 import { SeloProtetores, FaixaEstatisticas } from '../components/EstatisticasAoVivo';
@@ -216,7 +216,7 @@ export default function Home() {
           </section>
         </main>
 
-        <Footer />
+        
       </IonContent>
 
       <ScrollToTop contentRef={contentRef} />

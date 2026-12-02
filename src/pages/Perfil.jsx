@@ -29,6 +29,7 @@ import Avatar from '../components/Avatar';
 import Foguinho from '../components/Foguinho';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
+import Footer from '../components/Footer';
 import Campo, { classeCampo, a11yCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
 import { listarMissoes, editarPerfil, acaoMissao } from '../lib/servicos';
@@ -488,6 +489,7 @@ export default function Perfil() {
       <Navbar />
       <IonContent ref={contentRef} fullscreen>
         {renderConteudo()}
+        <Footer />
       </IonContent>
       <ScrollToTop contentRef={contentRef} />
     </IonPage>
