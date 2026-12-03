@@ -19,6 +19,8 @@ import { FORMATO_DATA_URL } from './imagens';
 
 export const DURACAO_STORY = 24 * 60 * 60 * 1000;
 export const LIMITE_LEGENDA = 120;
+// Depois de vencer, o story some para os outros mas fica no arquivo do autor por este tempo.
+export const GUARDAR_ARQUIVO = 90 * 24 * 60 * 60 * 1000;
 
 // Fundos dos stories só de texto.
 export const FUNDOS_STORY = [
@@ -104,14 +106,22 @@ export async function apagarStory(story) {
   if (story.imagemId) await apagarImagem(story.imagemId);
 }
 
-// Faxina: apaga os stories vencidos do próprio usuário (e as imagens deles).
+// Arquivo: todos os stories do próprio usuário (inclusive os vencidos), do mais novo ao mais antigo.
+export async function listarMeusStories(uid) {
+  const snap = await getDocs(query(collection(db, 'stories'), where('autorUid', '==', uid)));
+  return snap.docs
+    .map((d) => ({ id: d.id, vistoPor: [], ...d.data() }))
+    .sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
+}
+
+// Faxina: apaga do arquivo os stories vencidos há mais de 90 dias (e as imagens deles).
 export async function limparStoriesVencidos(uid) {
   try {
     const snap = await getDocs(query(collection(db, 'stories'), where('autorUid', '==', uid)));
     const agora = Date.now();
     await Promise.all(
       snap.docs
-        .filter((d) => d.data().expiraEm <= agora)
+        .filter((d) => d.data().expiraEm + GUARDAR_ARQUIVO <= agora)
         .map((d) => apagarStory({ id: d.id, ...d.data() }).catch(() => {}))
     );
   } catch {

@@ -45,6 +45,7 @@ import Campo, { classeCampo, a11yCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
 import { listarMissoes, editarPerfil, acaoMissao } from '../lib/servicos';
 import ImagemSalva from '../components/ImagemSalva';
+import HistoricoPerfil from '../components/HistoricoPerfil';
 import { useParametro, useTelaAtiva } from '../lib/rotas';
 
 function CartaoNumero({ Icon, rotulo, valor, detalhe, cor = 'text-primary-text bg-primary/10' }) {
@@ -453,6 +454,8 @@ export default function Perfil() {
                 </ul>
               )}
             </section>
+
+            <HistoricoPerfil uid={usuario.uid} perfil={perfil} missoes={missoes} />
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">

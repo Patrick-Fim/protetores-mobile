@@ -8,6 +8,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -119,6 +120,12 @@ export function ouvirPostsDoAutor(uid, aoMudar, aoErrar) {
     (snap) => aoMudar(snap.docs.map(comDados).sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)))),
     (erro) => aoErrar?.(erro)
   );
+}
+
+// Publicações que o protetor curtiu (as mais recentes primeiro).
+export async function listarCurtidas(uid) {
+  const snap = await getDocs(query(collection(db, 'posts'), where('curtidas', 'array-contains', uid), limit(60)));
+  return snap.docs.map(comDados).sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
 }
 
 // Acompanha uma publicação (null se não existir mais).
