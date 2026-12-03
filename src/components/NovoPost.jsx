@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { FaImage, FaXmark } from 'react-icons/fa6';
 import Avatar from './Avatar';
-import RevisaoTexto from './RevisaoTexto';
+import CampoRevisado from './RevisaoTexto';
 import { comprimirImagem } from '../lib/imagens';
 import { FEED, publicarPost } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
@@ -53,21 +53,15 @@ export default function NovoPost({ onPublicado, onErro }) {
 
       <div className="min-w-0 flex-1">
         <label htmlFor="novo-post" className="sr-only">Nova publicação</label>
-        <textarea
+        <CampoRevisado
           id="novo-post"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          rows={texto ? 3 : 2}
+          rows={2}
           maxLength={FEED.limiteTexto + 50}
           placeholder="O que está acontecendo na sua região?"
-          lang="pt-BR"
-          spellCheck
-          autoCorrect="on"
-          autoCapitalize="sentences"
-          className="w-full resize-none bg-transparent pt-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70 focus:outline-none"
+          className="min-h-14 pt-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
         />
-
-        <RevisaoTexto texto={texto} onCorrigir={setTexto} />
 
         {(imagem || preparando) && (
           <div className="relative mt-2 overflow-hidden rounded-2xl border border-border">

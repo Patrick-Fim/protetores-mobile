@@ -5,7 +5,8 @@ const URL_API = 'https://api.languagetool.org/v2/check';
 // Erros que só incomodam em textos de rede social (ex.: espaço duplo, início em minúscula).
 const IGNORAR = new Set(['WHITESPACE_RULE', 'UPPERCASE_SENTENCE_START', 'PUNCTUATION_PARAGRAPH_END']);
 
-// Revisa o texto e devolve [{ inicio, tamanho, trecho, mensagem, sugestoes: [] }].
+// Revisa o texto e devolve [{ inicio, tamanho, trecho, mensagem, tipo, sugestoes: [] }].
+// tipo: 'ortografia' (palavra escrita errado) ou 'gramatica' (acento, concordância, pontuação...).
 export async function revisarTexto(texto, { signal } = {}) {
   const corpo = new URLSearchParams({ text: texto, language: 'pt-BR' });
 
@@ -27,6 +28,7 @@ export async function revisarTexto(texto, { signal } = {}) {
       tamanho: m.length,
       trecho: texto.slice(m.offset, m.offset + m.length),
       mensagem: m.shortMessage || m.message,
+      tipo: m.rule?.issueType === 'misspelling' ? 'ortografia' : 'gramatica',
       sugestoes: (m.replacements || []).slice(0, 3).map((r) => r.value),
     }));
 }

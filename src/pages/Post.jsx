@@ -4,6 +4,7 @@ import { IonContent, IonFooter, IonPage } from '@ionic/react';
 import { FaPaperPlane, FaTrash } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
+import CampoRevisado from '../components/RevisaoTexto';
 import LinkPerfil from '../components/LinkPerfil';
 import PostCard from '../components/PostCard';
 import Aviso, { useAviso } from '../components/Aviso';
@@ -134,19 +135,20 @@ export default function Post() {
           {usuario ? (
             <form onSubmit={enviar} className="flex items-end gap-2 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,var(--ion-safe-area-bottom))]">
               <label htmlFor="comentario" className="sr-only">Escreva um comentário</label>
-              <textarea
-                id="comentario"
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                maxLength={FEED.limiteComentario}
-                rows={1}
-                placeholder="Escreva um comentário..."
-                lang="pt-BR"
-                spellCheck
-                autoCorrect="on"
-                autoCapitalize="sentences"
-                className="max-h-28 min-h-10 flex-1 resize-none rounded-2xl border border-border bg-background px-4 py-2 text-[16px] text-foreground focus:border-primary focus:outline-none"
-              />
+              <div className="min-w-0 flex-1">
+                <CampoRevisado
+                  id="comentario"
+                  value={texto}
+                  onChange={(e) => setTexto(e.target.value)}
+                  maxLength={FEED.limiteComentario}
+                  rows={1}
+                  alturaMaxima={112}
+                  balaoAcima
+                  placeholder="Escreva um comentário..."
+                  caixaClassName="rounded-2xl border border-border bg-background focus-within:border-primary"
+                  className="min-h-10 px-4 py-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
+                />
+              </div>
               <button
                 type="submit"
                 disabled={!texto.trim() || enviando}
