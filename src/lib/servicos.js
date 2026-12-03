@@ -556,6 +556,40 @@ import {
     return Object.fromEntries(unicos.filter((uid) => cachePerfis.has(uid)).map((uid) => [uid, cachePerfis.get(uid)]));
   }
   
+  // Soma (ou tira) XP do próprio protetor — usado pelo Feed (+5 por publicação).
+  // O XP do time é a soma do XP dos membros, então o time ganha junto.
+  export async function ganharXp(delta) {
+    const usuario = usuarioAtual();
+    const ref = refUsuario(usuario.uid);
+    const dados = await runTransaction(db, async (transacao) => {
+      const snap = await transacao.get(ref);
+      if (!snap.exists()) return null;
+      const novos = aplicarXp(snap.data(), delta);
+      transacao.update(ref, novos);
+      return { ...snap.data(), ...novos };
+    });
+    if (!dados) return null;
+    atualizarCachePerfil(usuario.uid, dados);
+    return perfilProprio(usuario.uid, dados);
+  }
+
+  // Perfil de outro protetor (tela /protetor): dados públicos e as listas usadas
+  // nas conquistas e nas missões. Devolve null se a pessoa não existir.
+  export async function carregarPerfilVisitado(uid) {
+    const snap = await getDoc(refUsuario(uid));
+    if (!snap.exists()) return null;
+    const dados = snap.data();
+    atualizarCachePerfil(uid, dados);
+    return {
+      ...perfilPublico(uid, dados),
+      bio: dados.bio || '',
+      engajadas: dados.engajadas || [],
+      concluidas: dados.concluidas || [],
+      aneisConcluidos: dados.aneisConcluidos || [],
+      melhorSequencia: dados.melhorSequencia || 0,
+    };
+  }
+
   // Procura protetores pelo nome (busca simples entre os perfis cadastrados).
   export async function buscarProtetores(termo) {
     const busca = String(termo || '').trim().toLowerCase();

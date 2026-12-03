@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 
 // Caixa "O que está acontecendo?" do topo do feed: texto, foto e botão de publicar.
 export default function NovoPost({ onPublicado, onErro }) {
-  const { perfil } = useAuth();
+  const { perfil, setPerfil } = useAuth();
   const inputRef = useRef(null);
   const [texto, setTexto] = useState('');
   const [imagem, setImagem] = useState(null);
@@ -35,7 +35,8 @@ export default function NovoPost({ onPublicado, onErro }) {
     if (!podePublicar) return;
     try {
       setEnviando(true);
-      await publicarPost({ texto, imagem }, perfil);
+      const perfilAtualizado = await publicarPost({ texto, imagem }, perfil);
+      if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
       setImagem(null);
       onPublicado?.();

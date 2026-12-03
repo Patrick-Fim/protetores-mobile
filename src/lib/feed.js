@@ -13,11 +13,13 @@ import {
   orderBy,
   query,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { auth } from './firebaseAuth';
-import { enviarImagem, apagarImagem } from './servicos';
+import { enviarImagem, apagarImagem, ganharXp } from './servicos';
+import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
 
 export const FEED = {
@@ -43,6 +45,7 @@ const comDados = (snap) => ({
   curtidas: [],
   totalCurtidas: 0,
   totalComentarios: 0,
+  visualizadoPor: [],
   ...snap.data(),
 });
 
@@ -52,6 +55,17 @@ export function ouvirFeed(quantidade, aoMudar, aoErrar) {
   return onSnapshot(
     consulta,
     (snap) => aoMudar(snap.docs.map(comDados)),
+    (erro) => aoErrar?.(erro)
+  );
+}
+
+// Publicações de um protetor (perfil), da mais nova para a mais antiga.
+// Ordena no aparelho para não precisar de índice composto no Firestore.
+export function ouvirPostsDoAutor(uid, aoMudar, aoErrar) {
+  const consulta = query(collection(db, 'posts'), where('autorUid', '==', uid), limit(60));
+  return onSnapshot(
+    consulta,
+    (snap) => aoMudar(snap.docs.map(comDados).sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)))),
     (erro) => aoErrar?.(erro)
   );
 }
@@ -75,7 +89,8 @@ export function ouvirComentarios(id, aoMudar, aoErrar) {
   );
 }
 
-// Publica um texto e/ou uma imagem (data URL já comprimida).
+// Publica um texto e/ou uma imagem (data URL já comprimida) e ganha XP.
+// Devolve o perfil atualizado (ou null se o XP não puder ser somado agora).
 export async function publicarPost({ texto, imagem }, perfil) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
@@ -91,8 +106,10 @@ export async function publicarPost({ texto, imagem }, perfil) {
     curtidas: [],
     totalCurtidas: 0,
     totalComentarios: 0,
+    visualizadoPor: [],
     criadoEm: new Date().toISOString(),
   });
+  return ganharXp(XP.publicar).catch(() => null);
 }
 
 // Curte ou descurte (só mexe nos campos de curtida).
@@ -112,6 +129,22 @@ export async function apagarPost(post) {
   if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode apagar esta publicação.');
   await deleteDoc(doc(db, 'posts', post.id));
   if (post.imagemId) await apagarImagem(post.imagemId);
+  // Apagar devolve o XP ganho ao publicar (evita publicar e apagar só pelo XP).
+  return ganharXp(-XP.publicar).catch(() => null);
+}
+
+// Visualizações: cada protetor conta uma vez por publicação (o autor não conta).
+const jaVistos = new Set();
+export async function registrarVisualizacao(post) {
+  const uid = auth.currentUser?.uid;
+  if (!uid || !post?.id || post.autorUid === uid) return;
+  if ((post.visualizadoPor || []).includes(uid) || jaVistos.has(post.id)) return;
+  jaVistos.add(post.id);
+  try {
+    await updateDoc(doc(db, 'posts', post.id), { visualizadoPor: arrayUnion(uid) });
+  } catch {
+    jaVistos.delete(post.id);
+  }
 }
 
 // Comenta e atualiza o contador da publicação na mesma gravação.

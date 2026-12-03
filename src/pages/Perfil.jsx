@@ -11,7 +11,6 @@ import {
   FaBullhorn,
   FaHandshake,
   FaStar,
-  FaLock,
   FaFire,
   FaTrophy,
   FaCircleCheck,
@@ -20,10 +19,12 @@ import {
   FaUsers,
   FaUserGroup,
   FaChevronRight,
+  FaComments,
 } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { RINGS, getRing } from '../lib/rings';
-import { CONQUISTAS, XP, nivelDe } from '../lib/gamificacao';
+import { XP, nivelDe } from '../lib/gamificacao';
+import GradeConquistas, { listarConquistas } from '../components/GradeConquistas';
 import { diasDesde } from '../lib/datas';
 import { totalProtetores } from '../lib/missoes';
 import AppHeader from '../components/AppHeader';
@@ -210,7 +211,7 @@ export default function Perfil() {
     const ringFavorito = getRing(perfil.anel);
     const concluidas = perfil.concluidas || [];
     const engajadas = perfil.engajadas || [];
-    const conquistas = CONQUISTAS.map((c) => ({ ...c, desbloqueada: c.teste(perfil) }));
+    const conquistas = listarConquistas(perfil);
     const totalDesbloqueadas = conquistas.filter((c) => c.desbloqueada).length;
 
     const emAndamento = missoes.filter((m) => engajadas.includes(m.id) && !concluidas.includes(m.id));
@@ -393,28 +394,7 @@ export default function Perfil() {
                 <h2 className="text-lg font-bold text-foreground">Conquistas</h2>
                 <span className="text-sm font-bold text-foreground-muted">{totalDesbloqueadas}/{conquistas.length}</span>
               </div>
-              <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-                {conquistas.map(({ id, titulo, descricao, Icon, desbloqueada }) => (
-                  <li
-                    key={id}
-                    title={descricao}
-                    className={`flex flex-col items-center rounded-2xl border p-4 text-center transition ${
-                      desbloqueada ? 'border-amber-500/40 bg-amber-500/10' : 'border-border bg-background opacity-60'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-12 w-12 items-center justify-center rounded-full text-xl ${
-                        desbloqueada ? 'bg-linear-to-br from-amber-300 to-amber-500 text-amber-950 shadow-md' : 'bg-foreground/10 text-foreground-muted'
-                      }`}
-                    >
-                      {desbloqueada ? <Icon aria-hidden="true" /> : <FaLock aria-hidden="true" />}
-                    </span>
-                    <p className="mt-3 text-xs font-bold text-foreground">{titulo}</p>
-                    <p className="mt-1 text-[11px] leading-snug text-foreground-muted">{descricao}</p>
-                    <span className="sr-only">{desbloqueada ? 'Desbloqueada' : 'Bloqueada'}</span>
-                  </li>
-                ))}
-              </ul>
+              <GradeConquistas perfil={perfil} />
             </section>
 
             <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
@@ -464,6 +444,7 @@ export default function Perfil() {
                   { Icon: FaBullhorn, texto: 'Registrar denúncia', xp: XP.criarMissao },
                   { Icon: FaHandshake, texto: 'Engajar em missão', xp: XP.engajar },
                   { Icon: FaFlagCheckered, texto: 'Concluir missão', xp: XP.concluir },
+                  { Icon: FaComments, texto: 'Publicar no feed', xp: XP.publicar },
                 ].map(({ Icon, texto, xp }) => (
                   <li key={texto} className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-2 text-foreground-muted">

@@ -5,6 +5,7 @@ import { FaTrophy, FaCrown, FaMedal, FaTriangleExclamation, FaFlagCheckered, FaU
 import AppHeader from '../components/AppHeader';
 import PageHeader from '../components/PageHeader';
 import Avatar from '../components/Avatar';
+import LinkPerfil from '../components/LinkPerfil';
 import Foguinho from '../components/Foguinho';
 import Button from '../components/Button';
 import BotaoAmizade from '../components/BotaoAmizade';
@@ -168,8 +169,10 @@ export default function Ranking() {
                         <span className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br shadow-md ${estilo.cor}`}>
                           <Icon aria-hidden="true" />
                         </span>
-                        <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} tamanho="lg" className="mx-auto mt-4" />
-                        <p className="mt-3 truncate font-bold text-foreground">{p.nome}{ehVoce && ' (você)'}</p>
+                        <LinkPerfil uid={p.uid} className="block">
+                          <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} tamanho="lg" className="mx-auto mt-4" />
+                          <p className="mt-3 truncate font-bold text-foreground">{p.nome}{ehVoce && ' (você)'}</p>
+                        </LinkPerfil>
                         <p className="text-xs font-semibold text-foreground-muted">{nivelDe(p.xp).nome}</p>
                         <p className="mt-2 font-display text-2xl font-black text-foreground">{formatar(p.xpPeriodo)} XP</p>
                         <p className="sr-only">{p.posicao}º lugar</p>
@@ -193,6 +196,7 @@ export default function Ranking() {
                     return (
                       <li key={p.uid} className={`flex items-center gap-4 px-5 py-4 ${ehVoce ? 'bg-primary/5' : ''}`}>
                         <span className="w-8 text-center font-display text-lg font-black text-foreground-muted">{p.posicao}</span>
+                        <LinkPerfil uid={p.uid} className="flex min-w-0 flex-1 items-center gap-4">
                         <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-bold text-foreground">
@@ -204,6 +208,7 @@ export default function Ranking() {
                             {p.cidade ? ` · ${p.cidade}` : ''}
                           </p>
                         </div>
+                        </LinkPerfil>
                         <div className="hidden items-center gap-3 sm:flex">
                           <span className="flex items-center gap-1 text-xs font-semibold text-foreground-muted" title="Missões concluídas">
                             <FaFlagCheckered aria-hidden="true" className="text-accent-text" />

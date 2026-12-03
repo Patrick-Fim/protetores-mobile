@@ -36,7 +36,7 @@ function Esqueleto() {
   );
 }
 
-// Comunidade: publicações dos protetores em tempo real, no estilo de rede social.
+// Feed: publicações dos protetores em tempo real, no estilo de rede social.
 export default function Feed() {
   const { usuario, carregando } = useAuth();
   const [quantidade, setQuantidade] = useState(POR_PAGINA);
@@ -73,7 +73,7 @@ export default function Feed() {
 
   return (
     <IonPage>
-      <AppHeader titulo="Comunidade" />
+      <AppHeader titulo="Feed" />
 
       <IonContent fullscreen>
         <IonRefresher
@@ -106,7 +106,7 @@ export default function Feed() {
           </div>
 
           {!carregando && usuario && (
-            <NovoPost onPublicado={() => mostrarAviso('sucesso', 'Publicado!')} onErro={(m) => mostrarAviso('erro', m)} />
+            <NovoPost onPublicado={() => mostrarAviso('sucesso', 'Publicado! +5 XP para você e seu time')} onErro={(m) => mostrarAviso('erro', m)} />
           )}
 
           {!carregando && !usuario && (

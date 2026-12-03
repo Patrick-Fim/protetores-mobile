@@ -1,18 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash } from 'react-icons/fa6';
+import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
+import LinkPerfil from './LinkPerfil';
 import { getRing } from '../lib/rings';
 import { tempoRelativo } from '../lib/datas';
-import { alternarCurtida, apagarPost } from '../lib/feed';
+import { alternarCurtida, apagarPost, registrarVisualizacao } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
 
 // Uma publicação do feed, no estilo de rede social: autor, texto, imagem e ações.
 // completo: na tela da publicação o texto não é cortado e o cartão não vira link.
 export default function PostCard({ post, completo = false, onErro, onApagado }) {
   const navigate = useNavigate();
-  const { usuario } = useAuth();
+  const { usuario, setPerfil } = useAuth();
+  const cartao = useRef(null);
   const ring = getRing(post.autorAnel);
   const curtiuServidor = usuario ? (post.curtidas || []).includes(usuario.uid) : false;
 
@@ -21,6 +23,32 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
   const curtiu = curtidaLocal ?? curtiuServidor;
   const totalCurtidas = (post.totalCurtidas || 0) + (curtidaLocal === null || curtidaLocal === curtiuServidor ? 0 : curtidaLocal ? 1 : -1);
   const [apagando, setApagando] = useState(false);
+
+  // Conta 1 visualização quando a publicação fica pelo menos metade na tela por 1 segundo
+  // (na tela da publicação, conta ao abrir). Cada protetor conta uma vez só.
+  useEffect(() => {
+    const elemento = cartao.current;
+    if (!usuario || !elemento || usuario.uid === post.autorUid || (post.visualizadoPor || []).includes(usuario.uid)) return undefined;
+    if (completo) {
+      registrarVisualizacao(post);
+      return undefined;
+    }
+    let timer;
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        clearTimeout(timer);
+        if (entrada.isIntersecting) timer = setTimeout(() => registrarVisualizacao(post), 1000);
+      },
+      { threshold: 0.5 }
+    );
+    observador.observe(elemento);
+    return () => {
+      clearTimeout(timer);
+      observador.disconnect();
+    };
+  }, [usuario, post, completo]);
+
+  const visualizacoes = (post.visualizadoPor || []).length;
 
   const abrir = () => !completo && navigate(`/post?id=${post.id}`);
 
@@ -54,7 +82,8 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
     if (!window.confirm('Apagar esta publicação? Isso não pode ser desfeito.')) return;
     try {
       setApagando(true);
-      await apagarPost(post);
+      const perfilAtualizado = await apagarPost(post);
+      if (perfilAtualizado) setPerfil(perfilAtualizado);
       onApagado?.();
     } catch (erro) {
       setApagando(false);
@@ -66,14 +95,17 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
 
   return (
     <article
+      ref={cartao}
       onClick={abrir}
       className={`flex gap-3 border-b border-border px-4 py-3.5 ${completo ? '' : 'cursor-pointer active:bg-foreground/5'} ${apagando ? 'opacity-50' : ''}`}
     >
-      <Avatar nome={post.autorNome} anel={post.autorAnel} fotoId={post.autorAvatarId} tamanho="md" />
+      <LinkPerfil uid={post.autorUid} aria-label={`Perfil de ${post.autorNome}`} className="shrink-0 self-start">
+        <Avatar nome={post.autorNome} anel={post.autorAnel} fotoId={post.autorAvatarId} tamanho="md" />
+      </LinkPerfil>
 
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-1.5 text-sm">
-          <span className="truncate font-bold text-foreground">{post.autorNome}</span>
+          <LinkPerfil uid={post.autorUid} className="truncate font-bold text-foreground hover:underline">{post.autorNome}</LinkPerfil>
           <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold text-white dark:text-slate-950 ${ring.bg}`}>
             {ring.label}
           </span>
@@ -120,6 +152,10 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
             {curtiu ? <FaHeart aria-hidden="true" className="animate-scaleUp" /> : <FaRegHeart aria-hidden="true" />}
             {totalCurtidas}
           </button>
+
+          <span title="Visualizações (cada protetor conta uma vez)" aria-label={`${visualizacoes} ${visualizacoes === 1 ? 'visualização' : 'visualizações'}`} className={`${acao} cursor-default`}>
+            <FaChartSimple aria-hidden="true" /> {visualizacoes}
+          </span>
 
           <button type="button" onClick={compartilhar} aria-label="Compartilhar" className={`${acao} hover:text-primary-text`}>
             <FaShareNodes aria-hidden="true" />

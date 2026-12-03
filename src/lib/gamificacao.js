@@ -19,6 +19,7 @@ import {
     engajar: 10,
     concluir: 50,
     encerrarMissao: 30,
+    publicar: 5,
   };
   
   // Níveis do protetor, do iniciante ao lendário.

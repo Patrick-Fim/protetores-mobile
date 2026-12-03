@@ -29,6 +29,7 @@ import ImagemSalva from '../components/ImagemSalva';
 import { hoje } from '../lib/datas';
 import Button from '../components/Button';
 import Avatar from '../components/Avatar';
+import LinkPerfil from '../components/LinkPerfil';
 import Modal from '../components/Modal';
 import Campo, { classeCampo, a11yCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
@@ -399,6 +400,7 @@ export default function Missao() {
               <ul className="mt-4 space-y-3">
                 {membros.map((m) => (
                   <li key={m.uid} className="flex items-center gap-3">
+                    <LinkPerfil uid={m.uid} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar nome={m.nome} anel={m.anel} fotoId={m.avatarId} />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate text-sm font-bold text-foreground">
@@ -407,6 +409,7 @@ export default function Missao() {
                       </p>
                       <p className="text-xs text-foreground-muted">Nível {nivelDe(m.xp).numero} · {nivelDe(m.xp).nome}</p>
                     </div>
+                    </LinkPerfil>
                     {m.papel === 'criador' && (
                       <span title="Líder da missão" className="flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                         <FaCrown aria-hidden="true" /> Líder

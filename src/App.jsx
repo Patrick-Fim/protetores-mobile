@@ -32,6 +32,7 @@ import Perfil from './pages/Perfil';
 import Login from './pages/Login';
 import Feed from './pages/Feed';
 import Post from './pages/Post';
+import Protetor from './pages/Protetor';
 
 import './styles/globals.css';
 
@@ -57,6 +58,7 @@ const App = () => (
                 <Route path="/login" element={<Login />} />
                 <Route path="/feed" element={<Feed />} />
                 <Route path="/post" element={<Post />} />
+                <Route path="/protetor" element={<Protetor />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </IonRouterOutlet>
 
@@ -71,7 +73,7 @@ const App = () => (
                 </IonTabButton>
                 <IonTabButton tab="feed" href="/feed">
                   <IonIcon aria-hidden="true" icon={chatbubbles} />
-                  <IonLabel>Comunidade</IonLabel>
+                  <IonLabel>Feed</IonLabel>
                 </IonTabButton>
                 <IonTabButton tab="ranking" href="/ranking">
                   <IonIcon aria-hidden="true" icon={trophy} />

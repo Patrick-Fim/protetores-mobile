@@ -4,6 +4,7 @@ import { IonContent, IonFooter, IonPage } from '@ionic/react';
 import { FaPaperPlane, FaTrash } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
+import LinkPerfil from '../components/LinkPerfil';
 import PostCard from '../components/PostCard';
 import Aviso, { useAviso } from '../components/Aviso';
 import { FEED, apagarComentario, comentar, ouvirComentarios, ouvirPost } from '../lib/feed';
@@ -72,7 +73,7 @@ export default function Post() {
           {(post === null || !id) && (
             <div className="px-6 py-16 text-center">
               <p className="font-bold text-foreground">Esta publicação não existe mais.</p>
-              <Link to="/feed" className="mt-3 inline-block font-bold text-primary-text">Voltar para a comunidade</Link>
+              <Link to="/feed" className="mt-3 inline-block font-bold text-primary-text">Voltar para o feed</Link>
             </div>
           )}
 
@@ -97,10 +98,12 @@ export default function Post() {
                     const ring = getRing(c.autorAnel);
                     return (
                       <li key={c.id} className="flex gap-3 border-b border-border px-4 py-3">
-                        <Avatar nome={c.autorNome} anel={c.autorAnel} fotoId={c.autorAvatarId} tamanho="sm" />
+                        <LinkPerfil uid={c.autorUid} aria-label={`Perfil de ${c.autorNome}`} className="shrink-0 self-start">
+                          <Avatar nome={c.autorNome} anel={c.autorAnel} fotoId={c.autorAvatarId} tamanho="sm" />
+                        </LinkPerfil>
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1.5 text-sm">
-                            <span className="truncate font-bold text-foreground">{c.autorNome}</span>
+                            <LinkPerfil uid={c.autorUid} className="truncate font-bold text-foreground hover:underline">{c.autorNome}</LinkPerfil>
                             <span className={`h-2 w-2 shrink-0 rounded-full ${ring.bg}`} aria-hidden="true" />
                             <span className="shrink-0 text-foreground-muted">· {tempoRelativo(c.criadoEm)}</span>
                           </p>

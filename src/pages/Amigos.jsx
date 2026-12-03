@@ -18,6 +18,7 @@ import { nivelDe } from '../lib/gamificacao';
 import AppHeader from '../components/AppHeader';
 import PageHeader from '../components/PageHeader';
 import Avatar from '../components/Avatar';
+import LinkPerfil from '../components/LinkPerfil';
 import Button from '../components/Button';
 import BotaoAmizade from '../components/BotaoAmizade';
 import CampoBusca from '../components/CampoBusca';
@@ -32,6 +33,7 @@ function LinhaProtetor({ perfil, children }) {
   const ring = getRing(perfil?.anel);
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-4">
+      <LinkPerfil uid={perfil?.uid} className="flex min-w-0 flex-1 items-center gap-3">
       <Avatar nome={perfil?.nome} anel={perfil?.anel} fotoId={perfil?.avatarId} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold text-foreground">{perfil?.nome || 'Carregando...'}</p>
@@ -40,6 +42,7 @@ function LinhaProtetor({ perfil, children }) {
           {perfil?.cidade ? ` · ${perfil.cidade}` : ''}
         </p>
       </div>
+      </LinkPerfil>
       <div className="flex items-center gap-2">{children}</div>
     </li>
   );

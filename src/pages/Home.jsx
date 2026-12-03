@@ -140,7 +140,7 @@ export default function Home() {
   const atalhos = [
     { to: '/denuncia', Icon: FaBullhorn, rotulo: 'Denunciar', cor: 'bg-ring-fire text-white' },
     { to: '/missoes', Icon: FaLeaf, rotulo: 'Missões', cor: 'bg-ring-earth text-white' },
-    { to: '/feed', Icon: FaComments, rotulo: 'Comunidade', cor: 'bg-ring-water text-white' },
+    { to: '/feed', Icon: FaComments, rotulo: 'Feed', cor: 'bg-ring-water text-white' },
     { to: usuario ? '/time' : '/ranking', Icon: usuario ? FaUsers : FaTrophy, rotulo: usuario ? 'Meu time' : 'Ranking', cor: 'bg-ring-heart text-white' },
   ];
 
@@ -266,9 +266,9 @@ export default function Home() {
             </section>
           )}
 
-          {/* Prévia da comunidade */}
+          {/* Prévia do feed */}
           <section>
-            <TituloSecao Icon={FaComments} titulo="Na comunidade" link="/feed" />
+            <TituloSecao Icon={FaComments} titulo="No feed" link="/feed" />
             <div className="mx-4 overflow-hidden rounded-2xl border border-border bg-card">
               {posts === null ? (
                 <div className="h-24 animate-pulse bg-foreground/5" aria-busy="true" />

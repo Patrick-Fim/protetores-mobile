@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { FaChevronDown, FaShare, FaStar, FaThumbtack, FaCircleCheck, FaRegCircle } from 'react-icons/fa6';
 import Avatar from './Avatar';
+import LinkPerfil from './LinkPerfil';
+import { useAmigos } from '../context/AmigosContext';
 import { getRing } from '../lib/rings';
 import { resumoReacoes } from '../lib/chat';
 
@@ -39,6 +41,9 @@ export default function BolhaMensagem({
   const hora = criadoEm ? formatoHora.format(new Date(criadoEm)) : '';
   const reacoes = apagada ? [] : resumoReacoes(mensagem.reacoes, uidAtual);
   const timer = useRef(null);
+  const { setChatAberto } = useAmigos();
+  // Abrir o perfil de quem mandou fecha o balão de conversas.
+  const fecharChat = () => setChatAberto(false);
 
   // Segurar o dedo (ou clique direito) abre o menu.
   const iniciarToque = () => {
@@ -82,10 +87,20 @@ export default function BolhaMensagem({
       )}
 
       {!minha &&
-        (agrupada ? <span className="w-8 shrink-0" /> : <Avatar nome={autorNome} anel={autorAnel} fotoId={fotoId} tamanho="sm" />)}
+        (agrupada ? (
+          <span className="w-8 shrink-0" />
+        ) : (
+          <LinkPerfil uid={mensagem.autorUid} onClick={fecharChat} aria-label={`Perfil de ${autorNome}`} className="shrink-0">
+            <Avatar nome={autorNome} anel={autorAnel} fotoId={fotoId} tamanho="sm" />
+          </LinkPerfil>
+        ))}
 
       <div className={`flex min-w-0 max-w-[80%] flex-col ${minha ? 'items-end' : 'items-start'}`}>
-        {!agrupada && !minha && <span className={`mb-1 ml-1 text-xs font-bold ${ring.text}`}>{autorNome}</span>}
+        {!agrupada && !minha && (
+          <LinkPerfil uid={mensagem.autorUid} onClick={fecharChat} className={`mb-1 ml-1 text-xs font-bold ${ring.text}`}>
+            {autorNome}
+          </LinkPerfil>
+        )}
 
         <div
           onPointerDown={iniciarToque}

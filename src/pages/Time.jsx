@@ -9,6 +9,7 @@ import { nivelDe } from '../lib/gamificacao';
 import { membrosDoTime, rankingElementos } from '../lib/servicos';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
+import LinkPerfil from '../components/LinkPerfil';
 import BotaoAmizade from '../components/BotaoAmizade';
 
 const formatar = (n) => new Intl.NumberFormat('pt-BR').format(n || 0);
@@ -113,6 +114,7 @@ export default function Time() {
               {membros.map((m, i) => (
                 <li key={m.uid} className="flex items-center gap-3">
                   <span className="w-5 text-center text-xs font-black text-foreground-muted">{i + 1}</span>
+                  <LinkPerfil uid={m.uid} className="flex min-w-0 flex-1 items-center gap-3">
                   <Avatar nome={m.nome} anel={m.anel} fotoId={m.avatarId} tamanho="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-foreground">
@@ -121,6 +123,7 @@ export default function Time() {
                     </p>
                     <p className="text-xs text-foreground-muted">{formatar(m.xp)} XP · {nivelDe(m.xp).nome}</p>
                   </div>
+                  </LinkPerfil>
                   <BotaoAmizade uid={m.uid} nome={m.nome} compacto />
                 </li>
               ))}

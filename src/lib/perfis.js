@@ -51,3 +51,6 @@ export function perfilPublico(uid, dados = {}) {
     criadoEm: seguro.criadoEm || null,
   };
 }
+
+// Endereço da tela de perfil de um protetor (use em nomes e avatares).
+export const linkPerfil = (uid) => `/protetor?uid=${encodeURIComponent(uid)}`;
