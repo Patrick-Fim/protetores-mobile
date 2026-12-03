@@ -22,6 +22,8 @@ import AvisoOffline from './components/AvisoOffline';
 import NotificadorConquistas from './components/NotificadorConquistas';
 import ChatFlutuante from './components/ChatFlutuante';
 import AvisosCelular from './components/AvisosCelular';
+import Estilo from './pages/Estilo';
+import Componentes from './pages/Componentes';
 import ProtecaoErro from './components/ProtecaoErro';
 import Abertura from './components/Abertura';
 import TransicaoAbas from './components/TransicaoAbas';
@@ -69,6 +71,8 @@ const App = () => (
                 <Route path="/notificacoes" element={<Notificacoes />} />
                 <Route path="/moderacao" element={<Moderacao />} />
                 <Route path="/loja" element={<Loja />} />
+                <Route path="/estilo" element={<Estilo />} />
+                <Route path="/componentes" element={<Componentes />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </IonRouterOutlet>
 
