@@ -6,6 +6,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   increment,
   limit,
@@ -137,18 +138,25 @@ export function ouvirComentarios(id, aoMudar, aoErrar) {
 
 // Publica um texto e/ou uma imagem (data URL já comprimida) e ganha XP.
 // Devolve o perfil atualizado (ou null se o XP não puder ser somado agora).
-export async function publicarPost({ texto, imagem }, perfil) {
+export async function publicarPost({ texto, imagem, enquete = null }, perfil) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
   if (!conteudo && !imagem) throw new Error('Escreva algo ou escolha uma imagem.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
   if (imagem && !FORMATO_DATA_URL.test(imagem)) throw new Error('Imagem inválida.');
+  const opcoes = enquete ? enquete.map((o) => String(o || '').trim().slice(0, 60)).filter(Boolean) : null;
+  if (enquete) {
+    if (!conteudo) throw new Error('Escreva a pergunta da enquete no texto.');
+    if (opcoes.length < 2) throw new Error('A enquete precisa de pelo menos 2 opções.');
+    if (new Set(opcoes.map((o) => o.toLowerCase())).size !== opcoes.length) throw new Error('As opções da enquete não podem se repetir.');
+  }
 
   const imagemId = imagem ? await enviarImagem(imagem, 'chat') : null;
   await addDoc(collection(db, 'posts'), {
     ...autorDe(usuario, perfil),
     texto: conteudo,
     hashtags: extrairHashtags(conteudo),
+    ...(opcoes ? { enquete: { opcoes: opcoes.slice(0, 4), votos: {} } } : {}),
     imagemId,
     curtidas: [],
     totalCurtidas: 0,
@@ -169,6 +177,15 @@ export async function alternarCurtida(post) {
   });
   if (!curtiu) notificar(post.autorUid, 'curtida', { postId: post.id, idFixo: `curtida_${post.id}_${usuario.uid}` });
   return !curtiu;
+}
+
+// Vota numa opção da enquete (indice) ou tira o voto (null). Cada protetor tem um voto.
+export async function votarEnquete(post, indice) {
+  const usuario = usuarioAtual();
+  await updateDoc(doc(db, 'posts', post.id), {
+    [`enquete.votos.${usuario.uid}`]: indice === null ? deleteField() : indice,
+  });
+  if (indice !== null) notificar(post.autorUid, 'voto', { postId: post.id, idFixo: `voto_${post.id}_${usuario.uid}` });
 }
 
 // O autor apaga a própria publicação (e a imagem dela).

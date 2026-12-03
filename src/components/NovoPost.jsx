@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaImage, FaXmark } from 'react-icons/fa6';
+import { FaImage, FaXmark, FaSquarePollVertical, FaPlus } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import CampoRevisado from './RevisaoTexto';
 import { useEscolherFoto } from '../lib/midia';
@@ -14,9 +14,11 @@ export default function NovoPost({ onPublicado, onErro }) {
   const [imagem, setImagem] = useState(null);
   const [preparando, setPreparando] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [opcoes, setOpcoes] = useState(null); // null = sem enquete
 
   const restante = FEED.limiteTexto - texto.length;
-  const podePublicar = (texto.trim() || imagem) && restante >= 0 && !enviando && !preparando;
+  const enqueteOk = !opcoes || (texto.trim() && opcoes.filter((o) => o.trim()).length >= 2);
+  const podePublicar = (texto.trim() || imagem) && enqueteOk && restante >= 0 && !enviando && !preparando;
 
   const escolherImagem = async (arquivo) => {
     if (!arquivo) return;
@@ -37,10 +39,11 @@ export default function NovoPost({ onPublicado, onErro }) {
     if (!podePublicar) return;
     try {
       setEnviando(true);
-      const perfilAtualizado = await publicarPost({ texto, imagem }, perfil);
+      const perfilAtualizado = await publicarPost({ texto, imagem, enquete: opcoes }, perfil);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
       setImagem(null);
+      setOpcoes(null);
       onPublicado?.();
     } catch (erro) {
       onErro?.(erro.message);
@@ -61,9 +64,48 @@ export default function NovoPost({ onPublicado, onErro }) {
           onChange={(e) => setTexto(e.target.value)}
           rows={2}
           maxLength={FEED.limiteTexto + 50}
-          placeholder="O que está acontecendo na sua região?"
+          placeholder={opcoes ? 'Faça uma pergunta...' : 'O que está acontecendo na sua região?'}
           className="min-h-14 pt-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
         />
+
+        {opcoes && (
+          <div className="mt-2 space-y-2 rounded-2xl border border-border p-3">
+            {opcoes.map((opcao, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  value={opcao}
+                  onChange={(e) => setOpcoes(opcoes.map((o, j) => (j === i ? e.target.value : o)))}
+                  maxLength={60}
+                  placeholder={`Opção ${i + 1}`}
+                  aria-label={`Opção ${i + 1} da enquete`}
+                  className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+                {opcoes.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setOpcoes(opcoes.filter((_, j) => j !== i))}
+                    aria-label={`Remover opção ${i + 1}`}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-foreground-muted hover:bg-foreground/5"
+                  >
+                    <FaXmark aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+            <div className="flex items-center justify-between">
+              {opcoes.length < 4 ? (
+                <button type="button" onClick={() => setOpcoes([...opcoes, ''])} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-bold text-primary-text">
+                  <FaPlus aria-hidden="true" /> Adicionar opção
+                </button>
+              ) : (
+                <span />
+              )}
+              <button type="button" onClick={() => setOpcoes(null)} className="cursor-pointer text-sm font-semibold text-foreground-muted">
+                Remover enquete
+              </button>
+            </div>
+          </div>
+        )}
 
         {(imagem || preparando) && (
           <div className="relative mt-2 overflow-hidden rounded-2xl border border-border">
@@ -94,6 +136,15 @@ export default function NovoPost({ onPublicado, onErro }) {
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10"
           >
             <FaImage aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpcoes(opcoes ? null : ['', ''])}
+            aria-pressed={Boolean(opcoes)}
+            aria-label="Criar enquete"
+            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10 ${opcoes ? 'bg-primary/15' : ''}`}
+          >
+            <FaSquarePollVertical aria-hidden="true" />
           </button>
 
           <span className={`ml-auto text-xs font-semibold ${restante < 0 ? 'text-ring-fire' : 'text-foreground-muted'}`}>

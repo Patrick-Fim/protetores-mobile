@@ -185,7 +185,13 @@ service cloud.firestore {
         && request.resource.data.texto.size() <= 500
         && request.resource.data.curtidas.size() == 0
         && request.resource.data.totalCurtidas == 0
-        && request.resource.data.totalComentarios == 0;
+        && request.resource.data.totalComentarios == 0
+        // Enquete (opcional): 2 a 4 opções e nenhum voto ao nascer.
+        && (!('enquete' in request.resource.data) || (
+          request.resource.data.enquete.opcoes.size() >= 2
+          && request.resource.data.enquete.opcoes.size() <= 4
+          && request.resource.data.enquete.votos.size() == 0
+        ));
 
       // Apagar: só o autor.
       allow delete: if logado() && resource.data.autorUid == request.auth.uid;
@@ -203,6 +209,16 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalComentarios'])
           && (request.resource.data.totalComentarios - resource.data.totalComentarios) in [1, -1]
           && request.resource.data.totalComentarios >= 0
+        ) || (
+          // Votar na enquete: só o próprio voto muda, as opções ficam iguais.
+          'enquete' in resource.data
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enquete'])
+          && request.resource.data.enquete.diff(resource.data.enquete).affectedKeys().hasOnly(['votos'])
+          && request.resource.data.enquete.votos.diff(resource.data.enquete.votos).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.enquete.votos)
+              || (request.resource.data.enquete.votos[request.auth.uid] is int
+                  && request.resource.data.enquete.votos[request.auth.uid] >= 0
+                  && request.resource.data.enquete.votos[request.auth.uid] < resource.data.enquete.opcoes.size()))
         ) || (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visualizadoPor'])
           && !(request.auth.uid in resource.data.get('visualizadoPor', []))

@@ -5,6 +5,7 @@ import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
 import TextoComTags from './TextoComTags';
+import Enquete from './Enquete';
 import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
 import { tempoRelativo } from '../lib/datas';
@@ -122,6 +123,8 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
             <TextoComTags texto={post.texto} />
           </p>
         )}
+
+        {post.enquete && <Enquete post={post} onErro={onErro} />}
 
         {post.imagemId && (
           <ImagemSalva
