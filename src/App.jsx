@@ -16,6 +16,10 @@ import { AuthProvider } from './context/AuthContext';
 import { AmigosProvider } from './context/AmigosContext';
 import NotificadorConquistas from './components/NotificadorConquistas';
 import ChatFlutuante from './components/ChatFlutuante';
+import ProtecaoErro from './components/ProtecaoErro';
+import Abertura from './components/Abertura';
+import TransicaoAbas from './components/TransicaoAbas';
+import { animacaoNavegacao } from './lib/transicoes';
 
 import Home from './pages/Home';
 import Missoes from './pages/Missoes';
@@ -31,58 +35,63 @@ import Post from './pages/Post';
 
 import './styles/globals.css';
 
-setupIonicReact();
+// Transição própria ao entrar/voltar de telas (src/lib/transicoes.js).
+setupIonicReact({ navAnimation: animacaoNavegacao });
 
 const App = () => (
   <IonApp>
-    <AuthProvider>
-      <AmigosProvider>
-        <IonReactRouter>
-          <IonTabs>
-            <IonRouterOutlet>
-              <Route path="/" element={<Home />} />
-              <Route path="/missoes" element={<Missoes />} />
-              <Route path="/missao" element={<Missao />} />
-              <Route path="/denuncia" element={<Denuncia />} />
-              <Route path="/ranking" element={<Ranking />} />
-              <Route path="/time" element={<Time />} />
-              <Route path="/amigos" element={<Amigos />} />
-              <Route path="/perfil" element={<Perfil />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/feed" element={<Feed />} />
-              <Route path="/post" element={<Post />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </IonRouterOutlet>
+    <ProtecaoErro>
+      <AuthProvider>
+        <AmigosProvider>
+          <IonReactRouter>
+            <IonTabs>
+              <IonRouterOutlet>
+                <Route path="/" element={<Home />} />
+                <Route path="/missoes" element={<Missoes />} />
+                <Route path="/missao" element={<Missao />} />
+                <Route path="/denuncia" element={<Denuncia />} />
+                <Route path="/ranking" element={<Ranking />} />
+                <Route path="/time" element={<Time />} />
+                <Route path="/amigos" element={<Amigos />} />
+                <Route path="/perfil" element={<Perfil />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/feed" element={<Feed />} />
+                <Route path="/post" element={<Post />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </IonRouterOutlet>
 
-            <IonTabBar slot="bottom">
-              <IonTabButton tab="inicio" href="/">
-                <IonIcon aria-hidden="true" icon={compass} />
-                <IonLabel>Início</IonLabel>
-              </IonTabButton>
-              <IonTabButton tab="missoes" href="/missoes">
-                <IonIcon aria-hidden="true" icon={leaf} />
-                <IonLabel>Missões</IonLabel>
-              </IonTabButton>
-              <IonTabButton tab="feed" href="/feed">
-                <IonIcon aria-hidden="true" icon={chatbubbles} />
-                <IonLabel>Comunidade</IonLabel>
-              </IonTabButton>
-              <IonTabButton tab="ranking" href="/ranking">
-                <IonIcon aria-hidden="true" icon={trophy} />
-                <IonLabel>Ranking</IonLabel>
-              </IonTabButton>
-              <IonTabButton tab="perfil" href="/perfil">
-                <IonIcon aria-hidden="true" icon={person} />
-                <IonLabel>Perfil</IonLabel>
-              </IonTabButton>
-            </IonTabBar>
-          </IonTabs>
+              <IonTabBar slot="bottom">
+                <IonTabButton tab="inicio" href="/">
+                  <IonIcon aria-hidden="true" icon={compass} />
+                  <IonLabel>Início</IonLabel>
+                </IonTabButton>
+                <IonTabButton tab="missoes" href="/missoes">
+                  <IonIcon aria-hidden="true" icon={leaf} />
+                  <IonLabel>Missões</IonLabel>
+                </IonTabButton>
+                <IonTabButton tab="feed" href="/feed">
+                  <IonIcon aria-hidden="true" icon={chatbubbles} />
+                  <IonLabel>Comunidade</IonLabel>
+                </IonTabButton>
+                <IonTabButton tab="ranking" href="/ranking">
+                  <IonIcon aria-hidden="true" icon={trophy} />
+                  <IonLabel>Ranking</IonLabel>
+                </IonTabButton>
+                <IonTabButton tab="perfil" href="/perfil">
+                  <IonIcon aria-hidden="true" icon={person} />
+                  <IonLabel>Perfil</IonLabel>
+                </IonTabButton>
+              </IonTabBar>
+            </IonTabs>
 
-          <NotificadorConquistas />
-          <ChatFlutuante />
-        </IonReactRouter>
-      </AmigosProvider>
-    </AuthProvider>
+            <TransicaoAbas />
+            <NotificadorConquistas />
+            <ChatFlutuante />
+          </IonReactRouter>
+        </AmigosProvider>
+      </AuthProvider>
+      <Abertura />
+    </ProtecaoErro>
   </IonApp>
 );
 
