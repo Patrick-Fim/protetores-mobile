@@ -17,14 +17,16 @@ import {
   FaCircleCheck,
   FaTriangleExclamation,
   FaXmark,
+  FaUsers,
+  FaUserGroup,
+  FaChevronRight,
 } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { RINGS, getRing } from '../lib/rings';
 import { CONQUISTAS, XP, nivelDe } from '../lib/gamificacao';
 import { diasDesde } from '../lib/datas';
 import { totalProtetores } from '../lib/missoes';
-import Navbar from '../components/Navbar';
-import ScrollToTop from '../components/ScrollToTop';
+import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import Foguinho from '../components/Foguinho';
 import Button from '../components/Button';
@@ -196,7 +198,7 @@ export default function Perfil() {
   const renderConteudo = () => {
     if (carregando || !usuario || !perfil) {
       return (
-        <main id="conteudo" className="mx-auto max-w-6xl px-6 py-16" aria-busy="true">
+        <main id="conteudo" className="mx-auto max-w-6xl px-4 py-5" aria-busy="true">
           <div className="h-48 animate-pulse rounded-3xl bg-foreground/10" />
           <span className="sr-only">Carregando perfil...</span>
         </main>
@@ -243,7 +245,7 @@ export default function Perfil() {
     };
 
     return (
-      <main id="conteudo" className="mx-auto max-w-6xl space-y-8 px-6 py-10">
+      <main id="conteudo" className="mx-auto max-w-6xl space-y-5 px-4 py-5">
         {/* Cartão principal: identidade, nível e XP */}
         <section className="relative isolate overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm md:p-8">
           {perfil.bannerId ? (
@@ -319,6 +321,26 @@ export default function Perfil() {
           </div>
         </section>
 
+        {/* Atalhos da comunidade (no site ficavam no menu do topo). */}
+        <nav aria-label="Atalhos" className="overflow-hidden rounded-2xl border border-border bg-card">
+          {[
+            { to: '/time', Icon: FaUsers, rotulo: 'Meu time', desc: `Time ${ringFavorito.label}`, cor: `${ringFavorito.bg} text-white dark:text-slate-950` },
+            { to: '/amigos', Icon: FaUserGroup, rotulo: 'Amigos', desc: 'Pedidos e conversas', cor: 'bg-ring-heart/15 text-ring-heart' },
+            { to: '/ranking', Icon: FaTrophy, rotulo: 'Ranking', desc: 'Veja sua posição', cor: 'bg-amber-500/15 text-amber-600' },
+          ].map(({ to, Icon, rotulo, desc, cor }) => (
+            <Link key={to} to={to} className="flex items-center gap-3 border-b border-border px-4 py-3.5 last:border-b-0 active:bg-foreground/5">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${cor}`}>
+                <Icon aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold text-foreground">{rotulo}</span>
+                <span className="block truncate text-xs text-foreground-muted">{desc}</span>
+              </span>
+              <FaChevronRight aria-hidden="true" className="text-foreground-muted" />
+            </Link>
+          ))}
+        </nav>
+
         {/* Números do protetor */}
         <section aria-label="Estatísticas" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <CartaoNumero Icon={FaFlagCheckered} rotulo="Missões concluídas" valor={concluidas.length} cor="bg-accent/10 text-accent-text" />
@@ -327,8 +349,8 @@ export default function Perfil() {
           <CartaoNumero Icon={FaHandshake} rotulo="Missões engajadas" valor={engajadas.length} cor="bg-ring-heart/10 text-ring-heart" />
         </section>
 
-        <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
-          <div className="space-y-8">
+        <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+          <div className="space-y-5">
             <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-bold text-foreground">Missões em andamento</h2>
@@ -485,11 +507,10 @@ export default function Perfil() {
 
   return (
     <IonPage>
-      <Navbar />
+      <AppHeader titulo="Meu perfil" />
       <IonContent ref={contentRef} fullscreen>
         {renderConteudo()}
       </IonContent>
-      <ScrollToTop contentRef={contentRef} />
     </IonPage>
   );
 }

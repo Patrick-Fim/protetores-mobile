@@ -248,7 +248,7 @@ import {
     return enviarImagem(valor, formato);
   }
   
-  async function apagarImagem(id) {
+  export async function apagarImagem(id) {
     if (!id) return;
     cacheImagens.delete(id);
     try {

@@ -6,6 +6,20 @@ const FORMATO = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit',
   });
   
+  // "agora", "há 5 min", "há 3 h", "há 2 d" ou a data (publicações e comentários).
+  export function tempoRelativo(iso, agora = Date.now()) {
+    const data = new Date(iso);
+    if (Number.isNaN(data.getTime())) return '';
+    const minutos = Math.floor((agora - data.getTime()) / 60000);
+    if (minutos < 1) return 'agora';
+    if (minutos < 60) return `há ${minutos} min`;
+    const horas = Math.floor(minutos / 60);
+    if (horas < 24) return `há ${horas} h`;
+    const dias = Math.floor(horas / 24);
+    if (dias < 7) return `há ${dias} d`;
+    return data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  }
+
   export function hoje() {
     return FORMATO.format(new Date());
   }
