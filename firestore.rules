@@ -165,6 +165,25 @@ service cloud.firestore {
         && request.resource.data.get('texto', '').size() <= 120;
     }
 
+    // ---------- Stories (somem em 24 horas) ----------
+    match /stories/{story} {
+      allow read: if true;
+      allow create: if logado()
+        && request.resource.data.autorUid == request.auth.uid
+        && request.resource.data.vistoPor.size() == 0
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() <= 120
+        && request.resource.data.expiraEm is int
+        && request.resource.data.expiraEm <= request.time.toMillis() + 25 * 60 * 60 * 1000;
+      allow delete: if logado() && resource.data.autorUid == request.auth.uid;
+      // Ver um story: só entra o próprio uid, uma vez.
+      allow update: if logado()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vistoPor'])
+        && !(request.auth.uid in resource.data.vistoPor)
+        && request.resource.data.vistoPor.toSet().difference(resource.data.vistoPor.toSet()) == [request.auth.uid].toSet()
+        && request.resource.data.vistoPor.size() == resource.data.vistoPor.size() + 1;
+    }
+
     // ---------- Imagens (foto de perfil, banner, capa) ----------
     match /imagens/{imagem} {
       allow read: if true;

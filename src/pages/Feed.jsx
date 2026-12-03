@@ -11,6 +11,7 @@ import {
 import { FaComments, FaRightToBracket, FaMagnifyingGlass, FaHashtag, FaXmark, FaArrowTrendUp } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
 import NovoPost from '../components/NovoPost';
+import Stories from '../components/Stories';
 import PostCard from '../components/PostCard';
 import Aviso, { useAviso } from '../components/Aviso';
 import { assuntosEmAlta, filtrarPosts, ouvirFeed, ouvirPostsPorTag, pontuacaoPost } from '../lib/feed';
@@ -189,6 +190,10 @@ export default function Feed() {
                 </div>
               )}
             </div>
+          )}
+
+          {!tag && !buscaAberta && (
+            <Stories key={versao} onErro={(m) => mostrarAviso('erro', m)} onPublicado={() => mostrarAviso('sucesso', 'Story publicado! Ele some em 24 horas.')} />
           )}
 
           {tag ? (

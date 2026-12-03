@@ -364,3 +364,10 @@ ion-toast.balao-notificacao {
   --border-radius: 16px;
   --box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
 }
+
+/* Barra de tempo do story aberto. */
+@keyframes progressoStory {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.progresso-story { animation: progressoStory linear forwards; }
