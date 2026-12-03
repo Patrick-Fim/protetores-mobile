@@ -21,12 +21,14 @@ import CampoBusca from '../components/CampoBusca';
 import Avatar from '../components/Avatar';
 import LinkPerfil from '../components/LinkPerfil';
 import { useAuth } from '../context/AuthContext';
+import { useAmigos } from '../context/AmigosContext';
 
 const POR_PAGINA = 20;
 
 const ABAS = [
   { id: 'recentes', rotulo: 'Recentes' },
   { id: 'alta', rotulo: 'Em alta' },
+  { id: 'amigos', rotulo: 'Amigos' },
 ];
 
 function Esqueleto() {
@@ -45,6 +47,7 @@ function Esqueleto() {
 // Feed: publicações dos protetores em tempo real, no estilo de rede social.
 export default function Feed() {
   const { usuario, carregando } = useAuth();
+  const { amigos, bloqueados } = useAmigos();
   const [quantidade, setQuantidade] = useState(POR_PAGINA);
   const [posts, setPosts] = useState(null);
   const [erro, setErro] = useState('');
@@ -105,11 +108,15 @@ export default function Feed() {
   const lista = useMemo(() => {
     const base = tag ? postsTag : posts;
     if (!base) return null;
-    const filtrados = filtrarPosts(base, busca.replace(/^#/, ''));
-    if (aba === 'recentes') return filtrados;
+    // Some quem você bloqueou; na aba Amigos, só seus amigos e você.
+    const doAmigos = new Set([usuario?.uid, ...amigos.map((a) => a.uid)]);
+    const filtrados = filtrarPosts(base, busca.replace(/^#/, '')).filter(
+      (p) => !bloqueados.includes(p.autorUid) && (aba !== 'amigos' || doAmigos.has(p.autorUid))
+    );
+    if (aba !== 'alta') return filtrados;
     const agora = Date.now();
     return [...filtrados].sort((a, b) => pontuacaoPost(b, agora) - pontuacaoPost(a, agora));
-  }, [posts, postsTag, tag, busca, aba]);
+  }, [posts, postsTag, tag, busca, aba, amigos, bloqueados, usuario]);
 
   const temMais = !tag && !busca && posts && posts.length >= quantidade;
 
@@ -143,7 +150,7 @@ export default function Feed() {
 
         <main id="conteudo" className="mx-auto max-w-2xl pb-24">
           <div className="sticky top-0 z-10 flex border-b border-border bg-card/90 backdrop-blur-md" role="tablist" aria-label="Ordenar publicações">
-            {ABAS.map((item) => (
+            {ABAS.filter((item) => usuario || item.id !== 'amigos').map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -263,9 +270,15 @@ export default function Feed() {
             !erro && (
               <div className="px-6 py-16 text-center">
                 <FaComments aria-hidden="true" className="mx-auto text-4xl text-primary-text/60" />
-                <p className="mt-3 font-bold text-foreground">{busca || tag ? 'Nada encontrado.' : 'Ainda não há publicações.'}</p>
+                <p className="mt-3 font-bold text-foreground">
+                  {busca || tag ? 'Nada encontrado.' : aba === 'amigos' ? 'Seus amigos ainda não publicaram.' : 'Ainda não há publicações.'}
+                </p>
                 <p className="mt-1 text-sm text-foreground-muted">
-                  {busca || tag ? 'Tente outra palavra ou #tag.' : 'Seja o primeiro a contar o que está acontecendo na sua região!'}
+                  {busca || tag
+                    ? 'Tente outra palavra ou #tag.'
+                    : aba === 'amigos'
+                      ? 'Adicione protetores como amigos para ver as publicações deles aqui.'
+                      : 'Seja o primeiro a contar o que está acontecendo na sua região!'}
                 </p>
               </div>
             )

@@ -12,7 +12,7 @@ import {
 } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
-import { buscarProtetores } from '../lib/servicos';
+import { buscarProtetores, carregarPerfisPublicos } from '../lib/servicos';
 import { getRing } from '../lib/rings';
 import { nivelDe } from '../lib/gamificacao';
 import AppHeader from '../components/AppHeader';
@@ -55,6 +55,30 @@ function ListaVazia({ Icon, titulo, texto }) {
       <Icon aria-hidden="true" className="mx-auto text-3xl text-primary/40" />
       <p className="mt-3 font-bold text-foreground">{titulo}</p>
       <p className="mt-1 text-sm text-foreground-muted">{texto}</p>
+    </div>
+  );
+}
+
+// Quem você bloqueou, com o botão para desbloquear.
+function ListaBloqueados() {
+  const { bloqueados, desbloquear } = useAmigos();
+  const [perfis, setPerfis] = useState({});
+
+  useEffect(() => {
+    if (bloqueados.length) carregarPerfisPublicos(bloqueados).then(setPerfis).catch(() => {});
+  }, [bloqueados]);
+
+  if (!bloqueados.length) return null;
+  return (
+    <div>
+      <h2 className="px-5 pt-5 text-sm font-bold uppercase tracking-wider text-foreground-muted">Bloqueados</h2>
+      <ul className="divide-y divide-border">
+        {bloqueados.map((uid) => (
+          <LinhaProtetor key={uid} perfil={perfis[uid] || { uid, nome: 'Protetor' }}>
+            <Button variant="ghost" size="sm" onClick={() => desbloquear(uid)}>Desbloquear</Button>
+          </LinhaProtetor>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -185,6 +209,7 @@ export default function Amigos() {
                         </ul>
                       )}
                     </div>
+                    <ListaBloqueados />
                   </div>
                 )}
 

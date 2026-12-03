@@ -11,6 +11,7 @@ import {
   idPar,
   removerAmizade,
 } from '../lib/servicos';
+import { bloquear, desbloquear, ouvirBloqueios } from '../lib/bloqueios';
 import { definirNaoPerturbe, iniciarPresenca, lerNaoPerturbe, ouvirPresencas, statusPresenca } from '../lib/presenca';
 
 const AmigosContext = createContext(null);
@@ -26,6 +27,16 @@ export function AmigosProvider({ children }) {
   const [presencas, setPresencas] = useState({});
   const [naoPerturbe, setNaoPerturbeLocal] = useState(lerNaoPerturbe);
   const [agora, setAgora] = useState(() => Date.now());
+  const [bloqueados, setBloqueados] = useState([]);
+
+  // Lista de quem o usuário bloqueou (o conteúdo dessas pessoas some do app para ele).
+  useEffect(() => {
+    if (!usuario) {
+      setBloqueados([]);
+      return undefined;
+    }
+    return ouvirBloqueios(usuario.uid, setBloqueados);
+  }, [usuario]);
 
   // Sinal de vida do próprio usuário (online enquanto o app está aberto).
   useEffect(() => {
@@ -145,6 +156,10 @@ export function AmigosProvider({ children }) {
     statusDe,
     naoPerturbe,
     alternarNaoPerturbe,
+    bloqueados,
+    bloqueou: (uid) => bloqueados.includes(uid),
+    bloquear,
+    desbloquear,
   };
 
   return <AmigosContext.Provider value={valor}>{children}</AmigosContext.Provider>;

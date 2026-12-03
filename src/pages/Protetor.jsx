@@ -15,6 +15,7 @@ import {
   FaMedal,
   FaCircleCheck,
   FaFlag,
+  FaBan,
 } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
@@ -90,7 +91,22 @@ export default function Protetor() {
   const uid = useParametro('/protetor', 'uid');
   const ativa = useTelaAtiva('/protetor');
   const { usuario } = useAuth();
-  const { estadoCom, statusDe } = useAmigos();
+  const { estadoCom, statusDe, bloqueou, bloquear, desbloquear } = useAmigos();
+  const [bloqueando, setBloqueando] = useState(false);
+
+  // Bloquear desfaz a amizade e esconde tudo dessa pessoa; desbloquear volta ao normal.
+  const alternarBloqueio = async () => {
+    const jaBloqueado = bloqueou(uid);
+    if (!jaBloqueado && !window.confirm('Bloquear este protetor? Vocês deixam de ser amigos, ele não poderá te mandar mensagens nem pedidos e as publicações dele somem para você.')) return;
+    try {
+      setBloqueando(true);
+      await (jaBloqueado ? desbloquear(uid) : bloquear(uid));
+    } catch (e) {
+      window.alert(e.message);
+    } finally {
+      setBloqueando(false);
+    }
+  };
 
   const [perfil, setPerfil] = useState(undefined); // undefined = carregando, null = não existe
   const [erro, setErro] = useState('');
@@ -227,7 +243,22 @@ export default function Protetor() {
             <div className="pb-1">
               {usuario ? (
                 <div className="flex items-center gap-1">
-                  <BotaoAmizade uid={uid} nome={perfil.nome} />
+                  {!bloqueou(uid) && <BotaoAmizade uid={uid} nome={perfil.nome} />}
+                  {usuario.uid !== uid && (
+                    <button
+                      type="button"
+                      onClick={alternarBloqueio}
+                      disabled={bloqueando}
+                      aria-label={bloqueou(uid) ? `Desbloquear ${perfil.nome}` : `Bloquear ${perfil.nome}`}
+                      title={bloqueou(uid) ? 'Desbloquear' : 'Bloquear'}
+                      className={bloqueou(uid)
+                        ? 'flex cursor-pointer items-center gap-1.5 rounded-full bg-red-500/10 px-3 py-2 text-sm font-bold text-red-600 disabled:opacity-50'
+                        : 'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-foreground-muted hover:bg-foreground/5 hover:text-red-600 disabled:opacity-50'}
+                    >
+                      <FaBan aria-hidden="true" />
+                      {bloqueou(uid) && 'Desbloquear'}
+                    </button>
+                  )}
                   {usuario.uid !== uid && (
                     <button
                       type="button"
