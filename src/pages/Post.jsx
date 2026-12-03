@@ -138,6 +138,10 @@ export default function Post() {
                 maxLength={FEED.limiteComentario}
                 rows={1}
                 placeholder="Escreva um comentário..."
+                lang="pt-BR"
+                spellCheck
+                autoCorrect="on"
+                autoCapitalize="sentences"
                 className="max-h-28 min-h-10 flex-1 resize-none rounded-2xl border border-border bg-background px-4 py-2 text-[16px] text-foreground focus:border-primary focus:outline-none"
               />
               <button

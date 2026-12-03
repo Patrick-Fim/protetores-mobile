@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { FaImage, FaXmark } from 'react-icons/fa6';
 import Avatar from './Avatar';
+import RevisaoTexto from './RevisaoTexto';
 import { comprimirImagem } from '../lib/imagens';
 import { FEED, publicarPost } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
@@ -58,8 +59,14 @@ export default function NovoPost({ onPublicado, onErro }) {
           rows={texto ? 3 : 2}
           maxLength={FEED.limiteTexto + 50}
           placeholder="O que está acontecendo na sua região?"
+          lang="pt-BR"
+          spellCheck
+          autoCorrect="on"
+          autoCapitalize="sentences"
           className="w-full resize-none bg-transparent pt-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70 focus:outline-none"
         />
+
+        <RevisaoTexto texto={texto} onCorrigir={setTexto} />
 
         {(imagem || preparando) && (
           <div className="relative mt-2 overflow-hidden rounded-2xl border border-border">
