@@ -35,7 +35,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
         className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm animate-fadeIn"
       />
 
-      <div className="relative max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl animate-scaleUp sm:max-w-lg sm:rounded-2xl sm:pb-0">
+      <div className="relative max-h-[90vh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card pb-[var(--ion-safe-area-bottom)] shadow-2xl animate-scaleUp sm:max-w-lg sm:rounded-2xl sm:pb-0">
         <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
           <h2 id="modal-title" className="text-xl font-bold leading-snug text-foreground">
             {title}

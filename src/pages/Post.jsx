@@ -129,7 +129,7 @@ export default function Post() {
       {post && (
         <IonFooter className="ion-no-border">
           {usuario ? (
-            <form onSubmit={enviar} className="flex items-end gap-2 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <form onSubmit={enviar} className="flex items-end gap-2 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,var(--ion-safe-area-bottom))]">
               <label htmlFor="comentario" className="sr-only">Escreva um comentário</label>
               <textarea
                 id="comentario"
@@ -138,6 +138,10 @@ export default function Post() {
                 maxLength={FEED.limiteComentario}
                 rows={1}
                 placeholder="Escreva um comentário..."
+                lang="pt-BR"
+                spellCheck
+                autoCorrect="on"
+                autoCapitalize="sentences"
                 className="max-h-28 min-h-10 flex-1 resize-none rounded-2xl border border-border bg-background px-4 py-2 text-[16px] text-foreground focus:border-primary focus:outline-none"
               />
               <button

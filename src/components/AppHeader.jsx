@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonHeader } from '@ionic/react';
-import { FaArrowLeft, FaEarthAmericas, FaMoon, FaSun, FaRightToBracket } from 'react-icons/fa6';
+import { FaArrowLeft, FaMoon, FaSun, FaRightToBracket } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import Foguinho from './Foguinho';
 import { useAuth } from '../context/AuthContext';
@@ -40,17 +40,15 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
 
   return (
     <IonHeader className="ion-no-border">
-      <div className="border-b border-border bg-card/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <div className="border-b border-border bg-card/90 pt-[var(--ion-safe-area-top)] backdrop-blur-md">
         <div className="flex h-14 items-center gap-1 px-2">
           {voltar ? (
             <button type="button" onClick={irParaTras} aria-label="Voltar" className={botao}>
               <FaArrowLeft aria-hidden="true" />
             </button>
           ) : (
-            <Link to="/" aria-label="Protetores da Terra, início" className="ml-2 mr-1 shrink-0">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-linear-to-br from-[#0096C7] to-[#2E7D32] text-white shadow-md shadow-primary/20">
-                <FaEarthAmericas aria-hidden="true" />
-              </span>
+            <Link to="/" aria-label="Protetores da Terra, início" className="ml-1.5 mr-1 shrink-0">
+              <img src="/ProTer2.png" alt="" className="h-9 w-9 object-contain" />
             </Link>
           )}
 

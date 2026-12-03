@@ -45,7 +45,7 @@ export default function ChatFlutuante() {
           role="dialog"
           aria-modal="true"
           aria-label="Conversas privadas"
-          className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl animate-scaleUp sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[min(34rem,calc(100vh-8rem))] sm:w-full sm:max-w-sm sm:rounded-2xl sm:border sm:border-border sm:pt-0 sm:pb-0"
+          className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-card pt-[var(--ion-safe-area-top)] pb-[var(--ion-safe-area-bottom)] shadow-2xl animate-scaleUp sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[min(34rem,calc(100vh-8rem))] sm:w-full sm:max-w-sm sm:rounded-2xl sm:border sm:border-border sm:pt-0 sm:pb-0"
         >
           <header className="flex items-center gap-2 border-b border-border px-3 py-3">
             {conversaTime ? (
