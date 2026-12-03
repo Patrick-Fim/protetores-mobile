@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FaImage, FaXmark, FaSquarePollVertical, FaPlus } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import CampoRevisado from './RevisaoTexto';
-import { useEscolherFoto } from '../lib/midia';
+import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { comprimirImagem } from '../lib/imagens';
 import { FEED, publicarPost } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
@@ -32,7 +32,9 @@ export default function NovoPost({ onPublicado, onErro }) {
     }
   };
 
-  const abrirFoto = useEscolherFoto(escolherImagem, onErro);
+  const [abrirFoto, janelaRecorte] = useEscolherERecortar(escolherImagem, onErro, {
+    proporcoes: [PROPORCOES.original, PROPORCOES.quadrado, PROPORCOES.retrato, PROPORCOES.paisagem],
+  });
 
   const publicar = async (e) => {
     e.preventDefault();
@@ -54,6 +56,7 @@ export default function NovoPost({ onPublicado, onErro }) {
 
   return (
     <form onSubmit={publicar} className="flex gap-3 border-b border-border px-4 py-3.5">
+      {janelaRecorte}
       <Avatar nome={perfil?.nome} anel={perfil?.anel} fotoId={perfil?.avatarId} tamanho="md" />
 
       <div className="min-w-0 flex-1">

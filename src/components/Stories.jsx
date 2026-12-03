@@ -8,7 +8,7 @@ import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
 import Modal from './Modal';
 import { useAuth } from '../context/AuthContext';
-import { useEscolherFoto } from '../lib/midia';
+import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { comprimirImagem } from '../lib/imagens';
 import { tempoRelativo } from '../lib/datas';
 import { carregarPerfisPublicos } from '../lib/servicos';
@@ -127,7 +127,9 @@ function CriarStory({ onFechar, onErro, onPublicado }) {
     },
     [onErro]
   );
-  const abrirFoto = useEscolherFoto(escolher, onErro);
+  const [abrirFoto, janelaRecorte] = useEscolherERecortar(escolher, onErro, {
+    proporcoes: [PROPORCOES.story, PROPORCOES.original],
+  });
 
   const publicar = async () => {
     try {
@@ -142,6 +144,7 @@ function CriarStory({ onFechar, onErro, onPublicado }) {
 
   return (
     <Modal isOpen onClose={onFechar} title="Novo story (some em 24 h)">
+      {janelaRecorte}
       <div className="space-y-4 p-5">
         <textarea
           value={texto}

@@ -22,7 +22,7 @@ import {
 import { db } from '../lib/firebase';
 import { hoje, diaAnterior } from '../lib/datas';
 import { CHAT } from '../lib/missoes';
-import { useEscolherFoto } from '../lib/midia';
+import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { comprimirImagem } from '../lib/imagens';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
 import {
@@ -195,7 +195,9 @@ export default function Conversa({
   };
 
   // Câmera ou galeria (pede permissão só quando usar).
-  const abrirFoto = useEscolherFoto((arquivo) => anexarArquivo(arquivo), setErroEnvio);
+  const [abrirFoto, janelaRecorte] = useEscolherERecortar((arquivo) => anexarArquivo(arquivo), setErroEnvio, {
+    proporcoes: [PROPORCOES.original, PROPORCOES.quadrado, PROPORCOES.retrato, PROPORCOES.paisagem],
+  });
 
   const anexarArquivo = async (arquivo) => {
     if (!arquivo) return;
@@ -698,6 +700,8 @@ export default function Conversa({
         onFechar={() => setEncaminharDe(null)}
         onEncaminhada={(destino) => mostrarAviso(`Encaminhada para ${destino}`)}
       />
+
+      {janelaRecorte}
 
       {/* Imagem ampliada (em portal para ficar acima de qualquer cabeçalho ou barra) */}
       {imagemAberta &&

@@ -3,7 +3,14 @@ import { FaImage, FaTrash, FaTriangleExclamation } from 'react-icons/fa6';
 import { comprimirImagem } from '../lib/imagens';
 import Button from './Button';
 import ImagemSalva from './ImagemSalva';
-import { useEscolherFoto } from '../lib/midia';
+import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
+
+// Formato do recorte de cada tipo (igual ao da pré-visualização).
+const RECORTES = {
+  avatar: [PROPORCOES.quadrado],
+  banner: [PROPORCOES.banner],
+  capa: [PROPORCOES.paisagem, PROPORCOES.original],
+};
 
 // Formato da pré-visualização de cada tipo de imagem.
 const MOLDURAS = {
@@ -32,10 +39,14 @@ export default function SeletorImagem({ id, rotulo, formato = 'capa', valor, onC
     }
   };
 
-  const abrirFoto = useEscolherFoto(escolher, setErro);
+  const [abrirFoto, janelaRecorte] = useEscolherERecortar(escolher, setErro, {
+    proporcoes: RECORTES[formato] || [PROPORCOES.original],
+    redondo,
+  });
 
   return (
     <div className="space-y-2">
+      {janelaRecorte}
       <p id={`${id}-rotulo`} className="text-sm font-bold text-foreground">{rotulo}</p>
 
       <div className={`flex gap-4 ${redondo ? 'items-center' : 'flex-col'}`}>
