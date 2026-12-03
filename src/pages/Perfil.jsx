@@ -30,6 +30,7 @@ import { totalProtetores } from '../lib/missoes';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import Foguinho from '../components/Foguinho';
+import { estiloSequencia } from '../lib/sequencia';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import Campo, { classeCampo, a11yCampo } from '../components/Campo';
@@ -214,6 +215,7 @@ export default function Perfil() {
     const concluidas = perfil.concluidas || [];
     const engajadas = perfil.engajadas || [];
     const conquistas = listarConquistas(perfil);
+    const sequencia = estiloSequencia(perfil.anel, perfil.sequenciaAtual);
     const totalDesbloqueadas = conquistas.filter((c) => c.desbloqueada).length;
 
     const emAndamento = missoes.filter((m) => engajadas.includes(m.id) && !concluidas.includes(m.id));
@@ -422,15 +424,15 @@ export default function Perfil() {
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-            <section className="rounded-2xl border border-orange-500/30 bg-orange-500/10 p-6 text-center">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-orange-800 dark:text-orange-300">Seu foguinho</h2>
+            <section className={`rounded-2xl border p-6 text-center ${sequencia.caixa}`}>
+              <h2 className={`text-sm font-bold uppercase tracking-wider ${sequencia.tituloCor}`}>{sequencia.titulo}</h2>
               <div className="mt-4 flex justify-center">
-                <Foguinho dias={perfil.sequenciaAtual} grande />
+                <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} grande />
               </div>
               <p className="mt-3 text-sm text-foreground">
                 {perfil.sequenciaAtual > 0
-                  ? `${perfil.sequenciaAtual} ${perfil.sequenciaAtual === 1 ? 'dia seguido' : 'dias seguidos'}. Volte amanhã para manter a chama acesa!`
-                  : 'Acesse todos os dias para acender sua chama.'}
+                  ? `${perfil.sequenciaAtual} ${perfil.sequenciaAtual === 1 ? 'dia seguido' : 'dias seguidos'}. ${sequencia.manter}`
+                  : sequencia.comecar}
               </p>
               <p className="mt-2 text-xs font-semibold text-foreground-muted">
                 <FaTrophy aria-hidden="true" className="mr-1 inline text-amber-500" />

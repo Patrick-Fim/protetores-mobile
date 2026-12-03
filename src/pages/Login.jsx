@@ -43,7 +43,7 @@ const mensagemDeErro = (err) =>
 
 const VANTAGENS = [
   { Icon: FaStar, texto: 'Ganhe XP e suba de nível a cada missão' },
-  { Icon: FaFire, texto: 'Mantenha seu foguinho aceso todos os dias' },
+  { Icon: FaFire, texto: 'Volte todo dia e mantenha sua sequência (chama, planta, gota...)' },
   { Icon: FaTrophy, texto: 'Dispute o ranking dos protetores' },
 ];
 

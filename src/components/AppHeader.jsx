@@ -74,7 +74,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
               className="ml-1 mr-1 flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2"
             >
               <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="sm" />
-              <Foguinho dias={perfil.sequenciaAtual} />
+              <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} />
             </Link>
           )}
 

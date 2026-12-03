@@ -115,14 +115,14 @@ import {
     {
       id: 'chama-acesa',
       titulo: 'Chama Acesa',
-      descricao: 'Manteve o foguinho por 3 dias seguidos.',
+      descricao: 'Manteve a sequência por 3 dias seguidos.',
       Icon: FaFire,
       teste: (p) => (p?.melhorSequencia || 0) >= 3,
     },
     {
       id: 'fogo-eterno',
       titulo: 'Fogo Eterno',
-      descricao: 'Manteve o foguinho por 7 dias seguidos.',
+      descricao: 'Manteve a sequência por 7 dias seguidos.',
       Icon: FaFireFlameCurved,
       teste: (p) => (p?.melhorSequencia || 0) >= 7,
     },

@@ -215,7 +215,7 @@ export default function Ranking() {
                             {p.concluidas}
                             <span className="sr-only">missões concluídas</span>
                           </span>
-                          <Foguinho dias={p.sequenciaAtual} />
+                          <Foguinho dias={p.sequenciaAtual} anel={p.anel} />
                         </div>
                         <span className="w-20 text-right font-display font-black text-foreground">{formatar(p.xpPeriodo)} XP</span>
                         <BotaoAmizade uid={p.uid} nome={p.nome} compacto />

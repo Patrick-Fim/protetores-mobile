@@ -174,7 +174,7 @@ export default function Home() {
                       <p className="truncate font-display text-xl font-black">{primeiroNome}!</p>
                     </div>
                     <span className="rounded-full bg-white/15 px-2 py-1">
-                      <Foguinho dias={perfil.sequenciaAtual} />
+                      <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} />
                     </span>
                   </div>
                   <div className="mt-4 flex items-baseline justify-between text-sm">
