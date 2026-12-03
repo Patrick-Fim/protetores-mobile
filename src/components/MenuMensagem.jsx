@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import {
   FaCircleInfo,
   FaReply,
@@ -131,6 +132,6 @@ export default function MenuMensagem({ mensagem, minha, minhaReacao, favorita, o
         </ul>
       </div>
     </div>,
-    document.body
+    raizPortal()
   );
 }

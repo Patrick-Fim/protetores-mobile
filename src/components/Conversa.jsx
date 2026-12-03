@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
+import { useVoltarAndroid } from '../lib/rotas';
 import { collection, limitToLast, onSnapshot, orderBy, query } from 'firebase/firestore';
 import {
   FaImage,
@@ -88,6 +90,7 @@ export default function Conversa({
   const [erroEnvio, setErroEnvio] = useState('');
   const [arrastando, setArrastando] = useState(false);
   const [imagemAberta, setImagemAberta] = useState(null);
+  useVoltarAndroid(Boolean(imagemAberta), () => setImagemAberta(null), 190);
 
   // Recursos estilo WhatsApp
   const [menuDe, setMenuDe] = useState(null);
@@ -716,7 +719,7 @@ export default function Conversa({
             </button>
             <img src={imagemAberta} alt="Imagem ampliada da conversa" className="max-h-full max-w-full rounded-xl shadow-2xl" />
           </div>,
-          document.body
+          raizPortal()
         )}
     </section>
   );

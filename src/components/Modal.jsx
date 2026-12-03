@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
+import { useVoltarAndroid } from '../lib/rotas';
 import { FaXmark } from 'react-icons/fa6';
 
 export default function Modal({ isOpen, onClose, title, children }) {
   const botaoFecharRef = useRef(null);
+  useVoltarAndroid(isOpen, onClose, 170);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -20,7 +23,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
 
   if (!isOpen) return null;
 
-  // Portal para document.body evita que o contain: layout do IonPage prenda o modal ou deixe a TabBar por cima.
+  // Portal no ion-app (fora do IonPage): o contain: layout do IonPage não prende o modal e a TabBar não fica por cima.
   return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4"
@@ -53,6 +56,6 @@ export default function Modal({ isOpen, onClose, title, children }) {
         <div className="px-6 py-5 text-foreground">{children}</div>
       </div>
     </div>,
-    document.body
+    raizPortal()
   );
 }

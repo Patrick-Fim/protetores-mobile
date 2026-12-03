@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage, IonRefresher, IonRefresherContent } from '@ionic/react';
 import {
@@ -36,7 +37,7 @@ import { SeloLiga, SeloVerificado } from '../components/Selos';
 import { diasDesde } from '../lib/datas';
 import { missaoConcluida } from '../lib/missoes';
 import { linkPerfil } from '../lib/perfis';
-import { useParametro, useTelaAtiva } from '../lib/rotas';
+import { useParametro, useTelaAtiva, useVoltarAndroid } from '../lib/rotas';
 
 const ABAS = [
   { id: 'posts', rotulo: 'Publicações', Icon: FaRegNewspaper },
@@ -97,6 +98,7 @@ export default function Protetor() {
   const [posts, setPosts] = useState(null);
   const [aba, setAba] = useState('posts');
   const [fotoAberta, setFotoAberta] = useState(false);
+  useVoltarAndroid(fotoAberta, () => setFotoAberta(false), 190);
   const [denunciando, setDenunciando] = useState(false);
   const [aviso, mostrarAviso, fecharAviso] = useAviso();
 
@@ -372,7 +374,7 @@ export default function Protetor() {
               <ImagemSalva id={perfil.avatarId} alt={`Foto de ${perfil.nome}`} className="aspect-square w-full max-w-sm rounded-full object-cover shadow-2xl animate-scaleUp" />
               <p className="mt-4 font-bold text-white">{perfil.nome}</p>
             </div>,
-            document.body
+            raizPortal()
           )}
       </main>
     );

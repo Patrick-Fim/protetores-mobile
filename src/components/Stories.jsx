@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
+import { useVoltarAndroid } from '../lib/rotas';
 import { FaPlus, FaXmark, FaTrash, FaEye, FaImage, FaChevronLeft, FaChevronRight } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
@@ -141,16 +143,6 @@ function CriarStory({ onFechar, onErro, onPublicado }) {
   return (
     <Modal isOpen onClose={onFechar} title="Novo story (some em 24 h)">
       <div className="space-y-4 p-5">
-        <div className={`relative mx-auto flex aspect-[9/16] max-h-[50vh] items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br ${FUNDOS_STORY[fundo]}`}>
-          {imagem && <img src={imagem} alt="Pré-visualização do story" className="absolute inset-0 h-full w-full object-cover" />}
-          {texto && (
-            <p className={`relative px-4 text-center font-display font-black text-white drop-shadow-lg ${imagem ? 'mt-auto mb-6 rounded-xl bg-black/45 py-2 text-base' : 'text-2xl'}`}>
-              {texto}
-            </p>
-          )}
-          {!imagem && !texto && <p className="px-6 text-center text-sm font-semibold text-white/80">Escolha uma foto ou escreva algo</p>}
-        </div>
-
         <textarea
           value={texto}
           onChange={(e) => setTexto(e.target.value.slice(0, LIMITE_LEGENDA))}
@@ -159,6 +151,16 @@ function CriarStory({ onFechar, onErro, onPublicado }) {
           aria-label="Texto do story"
           className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
         />
+
+        <div className={`relative mx-auto flex aspect-[9/16] max-h-[38dvh] items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br ${FUNDOS_STORY[fundo]}`}>
+          {imagem && <img src={imagem} alt="Pré-visualização do story" className="absolute inset-0 h-full w-full object-cover" />}
+          {texto && (
+            <p className={`relative px-4 text-center font-display font-black text-white drop-shadow-lg ${imagem ? 'mt-auto mb-6 rounded-xl bg-black/45 py-2 text-base' : 'text-2xl'}`}>
+              {texto}
+            </p>
+          )}
+          {!imagem && !texto && <p className="px-6 text-center text-sm font-semibold text-white/80">Escolha uma foto ou escreva algo</p>}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -170,7 +172,7 @@ function CriarStory({ onFechar, onErro, onPublicado }) {
           </button>
           {imagem ? (
             <button type="button" onClick={() => setImagem(null)} className="cursor-pointer text-sm font-semibold text-foreground-muted">
-              Tirar foto
+              Remover foto
             </button>
           ) : (
             <div className="flex gap-1.5" role="radiogroup" aria-label="Cor do fundo">
@@ -211,6 +213,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
   });
   const [pausado, setPausado] = useState(false);
   const [vistos, setVistos] = useState(null);
+  useVoltarAndroid(true, () => (vistos ? (setVistos(null), setPausado(false)) : onFechar()), 180);
 
   const grupo = grupos[g];
   const story = grupo?.itens[i];
@@ -370,6 +373,6 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
         )}
       </div>
     </div>,
-    document.body
+    raizPortal()
   );
 }

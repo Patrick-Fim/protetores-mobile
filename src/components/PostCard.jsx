@@ -6,6 +6,7 @@ import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
 import TextoComTags from './TextoComTags';
 import Enquete from './Enquete';
+import VisualizadorImagem from './VisualizadorImagem';
 import Denunciar from './Denunciar';
 import { SeloVerificado } from './Selos';
 import { ocultoPorDenuncias, removerConteudo, useEhAdmin } from '../lib/moderacao';
@@ -24,6 +25,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
   const cartao = useRef(null);
   const [encaminhando, setEncaminhando] = useState(false);
   const [denunciando, setDenunciando] = useState(false);
+  const [imagemAberta, setImagemAberta] = useState(false);
   const [mostrarOculto, setMostrarOculto] = useState(false);
   const ehAdmin = useEhAdmin(usuario?.uid);
   const meu = usuario?.uid === post.autorUid;
@@ -161,11 +163,22 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
         {post.enquete && <Enquete post={post} onErro={onErro} />}
 
         {post.imagemId && (
-          <ImagemSalva
-            id={post.imagemId}
-            alt={post.texto ? `Imagem da publicação: ${post.texto.slice(0, 80)}` : 'Imagem da publicação'}
-            className="mt-2.5 max-h-[28rem] w-full rounded-2xl border border-border object-cover aspect-[4/3]"
-          />
+          // Toque na imagem: abre inteira em tela cheia. Na tela do post ela já aparece sem cortes.
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setImagemAberta(true);
+            }}
+            aria-label="Ver imagem inteira"
+            className="mt-2.5 block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-border bg-foreground/5"
+          >
+            <ImagemSalva
+              id={post.imagemId}
+              alt={post.texto ? `Imagem da publicação: ${post.texto.slice(0, 80)}` : 'Imagem da publicação'}
+              className={completo ? 'max-h-[70vh] w-full object-contain' : 'aspect-[4/3] max-h-[28rem] w-full object-cover'}
+            />
+          </button>
         )}
 
         <footer className="-ml-2.5 mt-1.5 flex items-center gap-1 text-foreground-muted">
@@ -230,6 +243,14 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
           )}
         </footer>
       </div>
+
+      {imagemAberta && (
+        <VisualizadorImagem
+          id={post.imagemId}
+          alt={post.texto ? `Imagem da publicação: ${post.texto.slice(0, 80)}` : 'Imagem da publicação'}
+          onFechar={() => setImagemAberta(false)}
+        />
+      )}
 
       {denunciando && (
         <span onClick={(e) => e.stopPropagation()}>

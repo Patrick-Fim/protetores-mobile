@@ -1,4 +1,6 @@
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
+import { useVoltarAndroid } from '../lib/rotas';
 import { Link } from 'react-router-dom';
 import { FaComments, FaXmark, FaArrowLeft, FaUserPlus } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
@@ -25,6 +27,14 @@ export default function ChatFlutuante() {
     parCom,
     statusDe,
   } = useAmigos();
+
+  // Voltar do Android: da conversa volta para a lista; da lista fecha o chat.
+  useVoltarAndroid(Boolean(usuario) && chatAberto, () => {
+    if (conversaCom || conversaTime) {
+      setConversaCom(null);
+      setConversaTime(false);
+    } else setChatAberto(false);
+  });
 
   if (!usuario) return null;
 
@@ -198,7 +208,7 @@ export default function ChatFlutuante() {
         onClick={() => setChatAberto(!chatAberto)}
         aria-label={chatAberto ? 'Fechar conversas' : 'Abrir conversas'}
         aria-expanded={chatAberto}
-        className={`fixed bottom-20 right-4 z-[60] flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-xl text-white shadow-xl shadow-primary/30 transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:bottom-6 sm:right-6 dark:text-slate-950 ${
+        className={`fixed bottom-[calc(var(--altura-abas,4.5rem)+0.75rem)] right-4 z-[60] flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-xl text-white shadow-xl shadow-primary/30 transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:bottom-6 sm:right-6 dark:text-slate-950 ${
           chatAberto ? 'hidden sm:flex' : 'flex'
         }`}
       >
@@ -210,6 +220,6 @@ export default function ChatFlutuante() {
         )}
       </button>
     </>,
-    document.body
+    raizPortal()
   );
 }

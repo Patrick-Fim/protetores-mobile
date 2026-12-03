@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import { FaCircleCheck, FaTriangleExclamation, FaXmark } from 'react-icons/fa6';
 
 // Aviso rápido (toast) acima da barra de abas.
@@ -28,6 +29,6 @@ export default function Aviso({ aviso, onFechar }) {
         <FaXmark aria-hidden="true" />
       </button>
     </div>,
-    document.body
+    raizPortal()
   );
 }

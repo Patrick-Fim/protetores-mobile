@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import { FaWifi, FaCloudArrowUp, FaCircleCheck } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { criarMissao } from '../lib/servicos';
@@ -81,6 +82,6 @@ export default function AvisoOffline() {
         </>
       )}
     </div>,
-    document.body
+    raizPortal()
   );
 }

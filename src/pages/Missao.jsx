@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import {
@@ -446,7 +447,7 @@ export default function Missao() {
                 <FaXmark aria-hidden="true" />
               </button>
             </div>,
-            document.body
+            raizPortal()
           )}
       </main>
     );

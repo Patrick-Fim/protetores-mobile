@@ -104,9 +104,15 @@ const CampoRevisado = forwardRef(function CampoRevisado(
   useLayoutEffect(() => {
     const el = campo.current;
     if (!el) return;
+    // Para medir, a altura do campo volta a "auto" por um instante. Se a caixa em volta
+    // encolhesse junto, a página ficaria mais curta e a tela pularia a cada letra digitada.
+    // Então a caixa segura a altura atual enquanto mede.
+    const envoltorio = el.parentElement;
+    if (envoltorio) envoltorio.style.minHeight = `${envoltorio.offsetHeight}px`;
     el.style.height = 'auto';
     const altura = alturaMaxima ? Math.min(el.scrollHeight, alturaMaxima) : el.scrollHeight;
     el.style.height = `${altura}px`;
+    if (envoltorio) envoltorio.style.minHeight = '';
     if (fundo.current) fundo.current.scrollTop = el.scrollTop;
     // Depois de uma correção, o cursor fica logo após a palavra corrigida.
     if (cursorPendente.current !== null) {

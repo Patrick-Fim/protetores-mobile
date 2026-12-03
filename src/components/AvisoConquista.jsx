@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import confetti from 'canvas-confetti';
 import { FaXmark, FaTrophy } from 'react-icons/fa6';
 
@@ -80,6 +81,6 @@ export default function AvisoConquista({ conquista, onFechar }) {
         />
       </div>
     </div>,
-    document.body
+    raizPortal()
   );
 }

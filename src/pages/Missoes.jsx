@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import AppHeader from '../components/AppHeader';
@@ -363,7 +364,7 @@ export default function Missoes() {
                   <FaXmark aria-hidden="true" />
                 </button>
               </div>,
-              document.body
+              raizPortal()
             )}
 
           <Modal

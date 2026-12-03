@@ -40,7 +40,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
   };
 
   const botao =
-    'flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition active:scale-95 active:bg-foreground/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+    'flex h-10 w-10 max-[420px]:w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition active:scale-95 active:bg-foreground/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
   return (
     <IonHeader className="ion-no-border">
@@ -86,10 +86,11 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
             <Link
               to="/perfil"
               aria-label={`Meu perfil (${perfil.nome})`}
-              className="ml-1 mr-1 flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2"
+              className="ml-1 mr-1 flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2 max-[420px]:pr-0.5"
             >
               <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="sm" moldura={perfil.molduraEquipada} status={naoPerturbe ? 'ocupado' : 'online'} />
-              <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} />
+              {/* Em telas estreitas só a foto: sobra espaço para o título não ficar cortado. */}
+              <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} className="max-[420px]:hidden" />
             </Link>
           )}
 

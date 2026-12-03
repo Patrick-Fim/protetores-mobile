@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { raizPortal } from '../lib/portal';
 import { FaCircleCheck, FaArrowRight } from 'react-icons/fa6';
 import { getRing } from '../lib/rings';
 
@@ -156,6 +157,6 @@ export default function CelebracaoAnel({ anel, titulo, xp, onFim }) {
         </div>
       </div>
     </div>,
-    document.body
+    raizPortal()
   );
 }
