@@ -30,12 +30,12 @@ const ABAS = [
   { id: 'encontrar', rotulo: 'Encontrar protetores', Icon: FaMagnifyingGlass },
 ];
 
-function LinhaProtetor({ perfil, children }) {
+function LinhaProtetor({ perfil, status, children }) {
   const ring = getRing(perfil?.anel);
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-4">
       <LinkPerfil uid={perfil?.uid} className="flex min-w-0 flex-1 items-center gap-3">
-      <Avatar nome={perfil?.nome} anel={perfil?.anel} fotoId={perfil?.avatarId} />
+      <Avatar nome={perfil?.nome} anel={perfil?.anel} fotoId={perfil?.avatarId} status={status} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold text-foreground">{perfil?.nome || 'Carregando...'}</p>
         <p className="text-xs text-foreground-muted">
@@ -64,7 +64,7 @@ export default function Amigos() {
   const navigate = useNavigate();
   const ativa = useTelaAtiva('/amigos');
   const { usuario, carregando } = useAuth();
-  const { amigos, recebidos, enviados, aceitar, remover, abrirConversa } = useAmigos();
+  const { amigos, recebidos, enviados, aceitar, remover, abrirConversa, statusDe } = useAmigos();
   const [aba, setAba] = useState('amigos');
   const [busca, setBusca] = useState('');
   const [resultados, setResultados] = useState([]);
@@ -137,7 +137,7 @@ export default function Amigos() {
                   ) : (
                     <ul className="divide-y divide-border">
                       {amigos.map((a) => (
-                        <LinhaProtetor key={a.uid} perfil={a.perfil}>
+                        <LinhaProtetor key={a.uid} perfil={a.perfil} status={statusDe(a.uid)}>
                           <Button size="sm" onClick={() => abrirConversa(a.uid)}>
                             <FaComments aria-hidden="true" /> Conversar
                           </Button>

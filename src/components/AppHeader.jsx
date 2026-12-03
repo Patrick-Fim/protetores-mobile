@@ -5,6 +5,7 @@ import { FaArrowLeft, FaMoon, FaSun, FaRightToBracket } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import Foguinho from './Foguinho';
 import { useAuth } from '../context/AuthContext';
+import { useAmigos } from '../context/AmigosContext';
 
 // Lê e alterna o tema (claro/escuro), guardado no aparelho.
 function useTema() {
@@ -29,6 +30,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
   const navigate = useNavigate();
   const { usuario, perfil, carregando } = useAuth();
   const [escuro, alternarTema] = useTema();
+  const { naoPerturbe } = useAmigos();
 
   const irParaTras = () => {
     if (window.history.length > 1) navigate(-1);
@@ -73,7 +75,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
               aria-label={`Meu perfil (${perfil.nome})`}
               className="ml-1 mr-1 flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2"
             >
-              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="sm" />
+              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="sm" status={naoPerturbe ? 'ocupado' : 'online'} />
               <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} />
             </Link>
           )}

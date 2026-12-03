@@ -84,7 +84,7 @@ export default function Protetor() {
   const uid = useParametro('/protetor', 'uid');
   const ativa = useTelaAtiva('/protetor');
   const { usuario } = useAuth();
-  const { estadoCom } = useAmigos();
+  const { estadoCom, statusDe } = useAmigos();
 
   const [perfil, setPerfil] = useState(undefined); // undefined = carregando, null = não existe
   const [erro, setErro] = useState('');
@@ -214,7 +214,7 @@ export default function Protetor() {
               aria-label={perfil.avatarId ? `Ver foto de ${perfil.nome}` : undefined}
               className={`relative z-10 -mt-12 shrink-0 rounded-full ${perfil.avatarId ? 'cursor-zoom-in active:scale-95' : 'cursor-default'} transition`}
             >
-              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-background" />
+              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-background" status={amigos ? statusDe(uid) : undefined} />
             </button>
             <div className="pb-1">
               {usuario ? (

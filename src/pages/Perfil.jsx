@@ -22,6 +22,7 @@ import {
   FaComments,
 } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
+import { useAmigos } from '../context/AmigosContext';
 import { RINGS, getRing } from '../lib/rings';
 import { XP, nivelDe } from '../lib/gamificacao';
 import GradeConquistas, { listarConquistas } from '../components/GradeConquistas';
@@ -169,6 +170,7 @@ export default function Perfil() {
   const contentRef = useRef(null);
   const navigate = useNavigate();
   const { usuario, perfil, setPerfil, carregando, sair } = useAuth();
+  const { naoPerturbe, alternarNaoPerturbe } = useAmigos();
   const ativa = useTelaAtiva('/perfil');
   const novo = useParametro('/perfil', 'novo');
   const [missoes, setMissoes] = useState([]);
@@ -270,7 +272,7 @@ export default function Perfil() {
 
           <div className={`flex flex-col gap-6 md:flex-row md:items-end md:justify-between ${perfil.bannerId ? 'pt-20 md:pt-24' : 'pt-10'}`}>
             <div className="flex flex-col items-center gap-4 text-center md:flex-row md:items-end md:text-left">
-              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-card" />
+              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-card" status={naoPerturbe ? 'ocupado' : 'online'} />
               <div>
                 <h1 className="text-3xl font-black tracking-tight text-foreground">{perfil.nome}</h1>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-foreground-muted md:justify-start">
@@ -283,7 +285,20 @@ export default function Perfil() {
               </div>
             </div>
 
-            <div className="flex justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={naoPerturbe}
+                onClick={alternarNaoPerturbe}
+                title="Seus amigos veem uma bolinha vermelha e os avisos do app ficam em silêncio"
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold transition active:scale-95 ${
+                  naoPerturbe ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300' : 'border-border bg-background text-foreground'
+                }`}
+              >
+                <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${naoPerturbe ? 'bg-red-500' : 'bg-green-500'}`} />
+                {naoPerturbe ? 'Não perturbe' : 'Disponível'}
+              </button>
               <Button variant="outline" size="sm" onClick={() => setEditando(true)}>
                 <FaPenToSquare aria-hidden="true" /> Editar perfil
               </Button>

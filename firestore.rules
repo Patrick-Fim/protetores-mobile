@@ -144,6 +144,13 @@ service cloud.firestore {
       allow update: if autorDaMensagem() || (doTime() && (soMinhaReacao() || soFixacao()));
     }
 
+    // ---------- Presença (bolinha online / offline / não perturbe) ----------
+    match /presenca/{uid} {
+      allow read: if logado();
+      allow write: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['online', 'visto', 'naoPerturbe']);
+    }
+
     // ---------- Imagens (foto de perfil, banner, capa) ----------
     match /imagens/{imagem} {
       allow read: if true;

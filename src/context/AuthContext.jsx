@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { marcarOffline } from '../lib/presenca';
 import { auth } from '../lib/firebaseAuth';
 import { checkin } from '../lib/servicos';
 
@@ -43,7 +44,11 @@ export function AuthProvider({ children }) {
     nomePendente.current = nome;
   }, []);
 
-  const sair = useCallback(() => signOut(auth), []);
+  // Avisa os amigos que saiu (ainda logado, senão a regra recusa) e depois desloga.
+  const sair = useCallback(async () => {
+    if (auth.currentUser) await marcarOffline(auth.currentUser.uid);
+    return signOut(auth);
+  }, []);
 
   return (
     <AuthContext.Provider

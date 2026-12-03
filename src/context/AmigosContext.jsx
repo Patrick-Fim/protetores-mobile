@@ -11,6 +11,7 @@ import {
   idPar,
   removerAmizade,
 } from '../lib/servicos';
+import { definirNaoPerturbe, iniciarPresenca, lerNaoPerturbe, ouvirPresencas, statusPresenca } from '../lib/presenca';
 
 const AmigosContext = createContext(null);
 
@@ -22,6 +23,21 @@ export function AmigosProvider({ children }) {
   const [chatAberto, setChatAberto] = useState(false);
   const [conversaCom, setConversaCom] = useState(null);
   const [conversaTime, setConversaTime] = useState(false);
+  const [presencas, setPresencas] = useState({});
+  const [naoPerturbe, setNaoPerturbeLocal] = useState(lerNaoPerturbe);
+  const [agora, setAgora] = useState(() => Date.now());
+
+  // Sinal de vida do próprio usuário (online enquanto o app está aberto).
+  useEffect(() => {
+    if (!usuario) return undefined;
+    return iniciarPresenca(usuario.uid);
+  }, [usuario]);
+
+  // Relógio para quem parou de mandar sinal passar a aparecer offline.
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 30 * 1000);
+    return () => clearInterval(t);
+  }, []);
 
   // Escuta as amizades em que o usuário aparece.
   useEffect(() => {
@@ -43,6 +59,36 @@ export function AmigosProvider({ children }) {
     const outros = amizades.map((a) => a.usuarios.find((uid) => uid !== usuario.uid));
     carregarPerfisPublicos(outros).then(setPerfis).catch(() => {});
   }, [amizades, usuario]);
+
+  // Presença dos amigos (e de quem mandou pedido), em tempo real.
+  const chavePresenca = amizades
+    .map((a) => a.usuarios.find((uid) => uid !== usuario?.uid))
+    .sort()
+    .join(',');
+  useEffect(() => {
+    if (!usuario || !chavePresenca) {
+      setPresencas({});
+      return undefined;
+    }
+    return ouvirPresencas([...chavePresenca.split(',')], setPresencas);
+  }, [usuario, chavePresenca]);
+
+  // 'online', 'offline' ou 'ocupado' (não perturbe). O próprio usuário está sempre online aqui.
+  const statusDe = useCallback(
+    (uid) => {
+      if (!uid) return undefined;
+      if (uid === usuario?.uid) return naoPerturbe ? 'ocupado' : 'online';
+      return statusPresenca(presencas[uid], agora);
+    },
+    [presencas, agora, naoPerturbe, usuario]
+  );
+
+  const alternarNaoPerturbe = useCallback(() => {
+    if (!usuario) return;
+    const novo = !naoPerturbe;
+    setNaoPerturbeLocal(novo);
+    definirNaoPerturbe(usuario.uid, novo);
+  }, [naoPerturbe, usuario]);
 
   const outroDe = useCallback((amizade) => amizade.usuarios.find((uid) => uid !== usuario?.uid), [usuario]);
 
@@ -96,6 +142,9 @@ export function AmigosProvider({ children }) {
     setConversaTime,
     abrirConversa,
     abrirTime,
+    statusDe,
+    naoPerturbe,
+    alternarNaoPerturbe,
   };
 
   return <AmigosContext.Provider value={valor}>{children}</AmigosContext.Provider>;

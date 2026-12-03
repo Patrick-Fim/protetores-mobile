@@ -7,6 +7,8 @@ import { getRing } from '../lib/rings';
 import Avatar from './Avatar';
 import Conversa from './Conversa';
 
+const ROTULO_STATUS = { online: 'Online agora', offline: 'Offline', ocupado: 'Não perturbe' };
+
 // Modal sobreposto no mobile (e painel flutuante em telas maiores) com o chat do time e conversas privadas.
 export default function ChatFlutuante() {
   const { usuario, perfil } = useAuth();
@@ -21,6 +23,7 @@ export default function ChatFlutuante() {
     setConversaTime,
     abrirTime,
     parCom,
+    statusDe,
   } = useAmigos();
 
   if (!usuario) return null;
@@ -73,8 +76,11 @@ export default function ChatFlutuante() {
                 >
                   <FaArrowLeft aria-hidden="true" />
                 </button>
-                <Avatar nome={amigoAtual.perfil?.nome} anel={amigoAtual.perfil?.anel} fotoId={amigoAtual.perfil?.avatarId} tamanho="sm" />
-                <p className="min-w-0 flex-1 truncate font-bold text-foreground">{amigoAtual.perfil?.nome || 'Amigo'}</p>
+                <Avatar nome={amigoAtual.perfil?.nome} anel={amigoAtual.perfil?.anel} fotoId={amigoAtual.perfil?.avatarId} tamanho="sm" status={statusDe(amigoAtual.uid)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold text-foreground">{amigoAtual.perfil?.nome || 'Amigo'}</span>
+                  <span className="block text-xs text-foreground-muted">{ROTULO_STATUS[statusDe(amigoAtual.uid)]}</span>
+                </span>
               </>
             ) : (
               <p className="flex-1 px-2 font-bold text-foreground">Conversas</p>
@@ -171,10 +177,10 @@ export default function ChatFlutuante() {
                         }}
                         className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-foreground/5"
                       >
-                        <Avatar nome={amigo.perfil?.nome} anel={amigo.perfil?.anel} fotoId={amigo.perfil?.avatarId} />
+                        <Avatar nome={amigo.perfil?.nome} anel={amigo.perfil?.anel} fotoId={amigo.perfil?.avatarId} status={statusDe(amigo.uid)} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-bold text-foreground">{amigo.perfil?.nome || 'Carregando...'}</span>
-                          <span className="block truncate text-xs text-foreground-muted">{amigo.perfil?.cidade || 'Protetor da Terra'}</span>
+                          <span className="block truncate text-xs text-foreground-muted">{ROTULO_STATUS[statusDe(amigo.uid)]}{amigo.perfil?.cidade ? ` · ${amigo.perfil.cidade}` : ''}</span>
                         </span>
                       </button>
                     </li>
