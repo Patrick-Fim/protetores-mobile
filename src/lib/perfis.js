@@ -49,6 +49,9 @@ export function perfilPublico(uid, dados = {}) {
     missoesCriadas: seguro.missoesCriadas || 0,
     missoesLideradas: seguro.missoesLideradas || 0,
     criadoEm: seguro.criadoEm || null,
+    moldura: seguro.molduraEquipada || null,
+    corNome: seguro.corNomeEquipada || null,
+    bannerLoja: seguro.bannerEquipado || null,
   };
 }
 

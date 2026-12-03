@@ -10,6 +10,7 @@ import Denunciar from './Denunciar';
 import { ocultoPorDenuncias, removerConteudo, useEhAdmin } from '../lib/moderacao';
 import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
+import { classeItem } from '../lib/loja';
 import { tempoRelativo } from '../lib/datas';
 import { alternarCurtida, apagarPost, registrarVisualizacao } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
@@ -131,12 +132,12 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
       className={`flex gap-3 border-b border-border px-4 py-3.5 ${completo ? '' : 'cursor-pointer active:bg-foreground/5'} ${apagando ? 'opacity-50' : ''}`}
     >
       <LinkPerfil uid={post.autorUid} aria-label={`Perfil de ${post.autorNome}`} className="shrink-0 self-start">
-        <Avatar nome={post.autorNome} anel={post.autorAnel} fotoId={post.autorAvatarId} tamanho="md" />
+        <Avatar nome={post.autorNome} anel={post.autorAnel} fotoId={post.autorAvatarId} tamanho="md" moldura={post.autorMoldura} />
       </LinkPerfil>
 
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-1.5 text-sm">
-          <LinkPerfil uid={post.autorUid} className="truncate font-bold text-foreground hover:underline">{post.autorNome}</LinkPerfil>
+          <LinkPerfil uid={post.autorUid} className={`truncate font-bold hover:underline ${classeItem(post.autorCorNome) || 'text-foreground'}`}>{post.autorNome}</LinkPerfil>
           <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold text-white dark:text-slate-950 ${ring.bg}`}>
             {ring.label}
           </span>

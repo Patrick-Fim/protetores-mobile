@@ -107,7 +107,7 @@ export default function Post() {
                     return (
                       <li key={c.id} className="flex gap-3 border-b border-border px-4 py-3">
                         <LinkPerfil uid={c.autorUid} aria-label={`Perfil de ${c.autorNome}`} className="shrink-0 self-start">
-                          <Avatar nome={c.autorNome} anel={c.autorAnel} fotoId={c.autorAvatarId} tamanho="sm" />
+                          <Avatar nome={c.autorNome} anel={c.autorAnel} fotoId={c.autorAvatarId} tamanho="sm" moldura={c.autorMoldura} />
                         </LinkPerfil>
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1.5 text-sm">

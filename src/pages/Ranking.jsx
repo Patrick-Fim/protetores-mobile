@@ -170,7 +170,7 @@ export default function Ranking() {
                           <Icon aria-hidden="true" />
                         </span>
                         <LinkPerfil uid={p.uid} className="block">
-                          <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} tamanho="lg" className="mx-auto mt-4" />
+                          <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} tamanho="lg" className="mx-auto mt-4" moldura={p.moldura} />
                           <p className="mt-3 truncate font-bold text-foreground">{p.nome}{ehVoce && ' (você)'}</p>
                         </LinkPerfil>
                         <p className="text-xs font-semibold text-foreground-muted">{nivelDe(p.xp).nome}</p>
@@ -197,7 +197,7 @@ export default function Ranking() {
                       <li key={p.uid} className={`flex items-center gap-4 px-5 py-4 ${ehVoce ? 'bg-primary/5' : ''}`}>
                         <span className="w-8 text-center font-display text-lg font-black text-foreground-muted">{p.posicao}</span>
                         <LinkPerfil uid={p.uid} className="flex min-w-0 flex-1 items-center gap-4">
-                        <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} />
+                        <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} moldura={p.moldura} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-bold text-foreground">
                             {p.nome}

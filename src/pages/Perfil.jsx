@@ -20,11 +20,13 @@ import {
   FaUsers,
   FaUserGroup,
   FaChevronRight,
+  FaStore,
   FaComments,
 } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
 import { useEhAdmin } from '../lib/moderacao';
+import { classeItem, saldoLoja } from '../lib/loja';
 import { RINGS, getRing } from '../lib/rings';
 import { XP, nivelDe } from '../lib/gamificacao';
 import GradeConquistas, { listarConquistas } from '../components/GradeConquistas';
@@ -266,7 +268,7 @@ export default function Perfil() {
               className="absolute inset-x-0 top-0 -z-10 h-36 w-full object-cover md:h-44"
             />
           ) : (
-            <div aria-hidden="true" className={`absolute inset-x-0 top-0 -z-10 h-28 opacity-90 ${ringFavorito.bg}`} />
+            <div aria-hidden="true" className={`absolute inset-x-0 top-0 -z-10 h-28 opacity-90 ${classeItem(perfil.bannerEquipado) || ringFavorito.bg}`} />
           )}
           <div
             aria-hidden="true"
@@ -275,9 +277,9 @@ export default function Perfil() {
 
           <div className={`flex flex-col gap-6 md:flex-row md:items-end md:justify-between ${perfil.bannerId ? 'pt-20 md:pt-24' : 'pt-10'}`}>
             <div className="flex flex-col items-center gap-4 text-center md:flex-row md:items-end md:text-left">
-              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-card" status={naoPerturbe ? 'ocupado' : 'online'} />
+              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-card" moldura={perfil.molduraEquipada} status={naoPerturbe ? 'ocupado' : 'online'} />
               <div>
-                <h1 className="text-3xl font-black tracking-tight text-foreground">{perfil.nome}</h1>
+                <h1 className={`text-3xl font-black tracking-tight ${classeItem(perfil.corNomeEquipada) || 'text-foreground'}`}>{perfil.nome}</h1>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-foreground-muted md:justify-start">
                   {perfil.cidade && (
                     <span className="flex items-center gap-1.5"><FaLocationDot aria-hidden="true" className="text-primary-text" /> {perfil.cidade}</span>
@@ -353,6 +355,7 @@ export default function Perfil() {
         <nav aria-label="Atalhos" className="overflow-hidden rounded-2xl border border-border bg-card">
           {[
             { to: '/time', Icon: FaUsers, rotulo: 'Meu time', desc: `Time ${ringFavorito.label}`, cor: `${ringFavorito.bg} text-white dark:text-slate-950` },
+            { to: '/loja', Icon: FaStore, rotulo: 'Loja de recompensas', desc: `${saldoLoja(perfil)} XP para gastar em molduras e cores`, cor: 'bg-purple-500/15 text-purple-600 dark:text-purple-300' },
             { to: '/amigos', Icon: FaUserGroup, rotulo: 'Amigos', desc: 'Pedidos e conversas', cor: 'bg-ring-heart/15 text-ring-heart' },
             { to: '/ranking', Icon: FaTrophy, rotulo: 'Ranking', desc: 'Veja sua posição', cor: 'bg-amber-500/15 text-amber-600' },
           ].map(({ to, Icon, rotulo, desc, cor }) => (

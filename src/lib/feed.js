@@ -40,6 +40,8 @@ const autorDe = (usuario, perfil) => ({
   autorNome: perfil?.nome || usuario.displayName || 'Protetor',
   autorAnel: perfil?.anel || 'terra',
   autorAvatarId: perfil?.avatarId || null,
+  autorMoldura: perfil?.molduraEquipada || null,
+  autorCorNome: perfil?.corNomeEquipada || null,
 });
 
 const comDados = (snap) => ({

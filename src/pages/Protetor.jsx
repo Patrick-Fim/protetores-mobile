@@ -30,6 +30,7 @@ import { carregarPerfilVisitado, listarMissoes } from '../lib/servicos';
 import { ouvirPostsDoAutor } from '../lib/feed';
 import { getRing } from '../lib/rings';
 import { nivelDe } from '../lib/gamificacao';
+import { classeItem } from '../lib/loja';
 import { diasDesde } from '../lib/datas';
 import { missaoConcluida } from '../lib/missoes';
 import { linkPerfil } from '../lib/perfis';
@@ -204,7 +205,7 @@ export default function Protetor() {
           {perfil.bannerId ? (
             <ImagemSalva id={perfil.bannerId} alt="" aria-hidden="true" className="h-full w-full object-cover" />
           ) : (
-            <div aria-hidden="true" className={`h-full w-full bg-linear-to-br from-black/0 to-black/25 ${ring.bg}`} />
+            <div aria-hidden="true" className={`h-full w-full ${classeItem(perfil.bannerLoja) || `bg-linear-to-br from-black/0 to-black/25 ${ring.bg}`}`} />
           )}
         </div>
 
@@ -217,7 +218,7 @@ export default function Protetor() {
               aria-label={perfil.avatarId ? `Ver foto de ${perfil.nome}` : undefined}
               className={`relative z-10 -mt-12 shrink-0 rounded-full ${perfil.avatarId ? 'cursor-zoom-in active:scale-95' : 'cursor-default'} transition`}
             >
-              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-background" status={amigos ? statusDe(uid) : undefined} />
+              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-background" moldura={perfil.moldura} status={amigos ? statusDe(uid) : undefined} />
             </button>
             <div className="pb-1">
               {usuario ? (
@@ -244,7 +245,7 @@ export default function Protetor() {
 
           <div className="mt-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-black tracking-tight text-foreground">{perfil.nome}</h1>
+              <h1 className={`text-2xl font-black tracking-tight ${classeItem(perfil.corNome) || 'text-foreground'}`}>{perfil.nome}</h1>
               {perfil.sequenciaAtual > 0 && <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} />}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">

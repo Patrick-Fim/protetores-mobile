@@ -63,7 +63,11 @@ service cloud.firestore {
         && request.resource.data.nome is string
         && request.resource.data.nome.size() <= 60
         && request.resource.data.get('bio', '').size() <= 160
-        && !('email' in request.resource.data);
+        && !('email' in request.resource.data)
+        // Loja: o XP gasto só aumenta e nunca passa do XP ganho.
+        && request.resource.data.get('xpGasto', 0) >= resource.data.get('xpGasto', 0)
+        && request.resource.data.get('xpGasto', 0) <= request.resource.data.get('xp', 0)
+        && request.resource.data.get('itens', []).size() <= 40;
     }
 
     // ---------- Missões ----------

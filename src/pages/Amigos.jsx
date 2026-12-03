@@ -35,7 +35,7 @@ function LinhaProtetor({ perfil, status, children }) {
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-4">
       <LinkPerfil uid={perfil?.uid} className="flex min-w-0 flex-1 items-center gap-3">
-      <Avatar nome={perfil?.nome} anel={perfil?.anel} fotoId={perfil?.avatarId} status={status} />
+      <Avatar nome={perfil?.nome} anel={perfil?.anel} fotoId={perfil?.avatarId} status={status} moldura={perfil?.moldura} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold text-foreground">{perfil?.nome || 'Carregando...'}</p>
         <p className="text-xs text-foreground-muted">

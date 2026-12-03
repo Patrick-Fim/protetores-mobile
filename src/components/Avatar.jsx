@@ -1,5 +1,6 @@
 import { getRing } from '../lib/rings';
 import { STATUS } from '../lib/presenca';
+import { classeItem } from '../lib/loja';
 import ImagemSalva from './ImagemSalva';
 
 const TAMANHOS = {
@@ -18,11 +19,13 @@ const BOLINHA = {
 
 // Avatar do protetor: a foto de perfil (fotoId) ou, sem foto, as iniciais na cor do anel favorito.
 // status ('online' | 'offline' | 'ocupado'): bolinha verde, cinza ou vermelha no canto.
-export default function Avatar({ nome = '', anel, fotoId, tamanho = 'md', className = '', status }) {
+// moldura: id de uma moldura da loja (contorno colorido).
+export default function Avatar({ nome = '', anel, fotoId, tamanho = 'md', className = '', status, moldura }) {
   const ring = getRing(anel);
   const comBolinha = Boolean(status && STATUS[status]);
-  // Com bolinha, as classes de posição (margens, z-index) vão para o invólucro.
-  const classeImagem = comBolinha ? '' : className;
+  const classeMoldura = classeItem(moldura);
+  // Com bolinha ou moldura, as classes de posição (margens, z-index) vão para o invólucro.
+  const classeImagem = comBolinha || classeMoldura ? '' : className;
 
   let imagem;
   if (fotoId) {
@@ -52,10 +55,18 @@ export default function Avatar({ nome = '', anel, fotoId, tamanho = 'md', classN
     );
   }
 
+  if (classeMoldura) {
+    imagem = (
+      <span className={`inline-flex h-fit w-fit shrink-0 rounded-full ${tamanho === 'sm' ? 'p-1' : tamanho === 'md' ? 'p-[5px]' : 'p-[7px]'} ${classeMoldura} ${comBolinha ? '' : className}`}>
+        {imagem}
+      </span>
+    );
+  }
+
   if (!comBolinha) return imagem;
 
   return (
-    <span className={`relative inline-flex shrink-0 rounded-full ${className}`}>
+    <span className={`relative inline-flex h-fit w-fit shrink-0 rounded-full ${className}`}>
       {imagem}
       <span
         title={STATUS[status].rotulo}

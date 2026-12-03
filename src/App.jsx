@@ -17,6 +17,7 @@ import { AmigosProvider } from './context/AmigosContext';
 import { NotificacoesProvider } from './context/NotificacoesContext';
 import Notificacoes from './pages/Notificacoes';
 import Moderacao from './pages/Moderacao';
+import Loja from './pages/Loja';
 import NotificadorConquistas from './components/NotificadorConquistas';
 import ChatFlutuante from './components/ChatFlutuante';
 import ProtecaoErro from './components/ProtecaoErro';
@@ -65,6 +66,7 @@ const App = () => (
                 <Route path="/protetor" element={<Protetor />} />
                 <Route path="/notificacoes" element={<Notificacoes />} />
                 <Route path="/moderacao" element={<Moderacao />} />
+                <Route path="/loja" element={<Loja />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </IonRouterOutlet>
 

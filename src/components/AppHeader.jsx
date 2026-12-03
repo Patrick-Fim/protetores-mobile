@@ -88,7 +88,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
               aria-label={`Meu perfil (${perfil.nome})`}
               className="ml-1 mr-1 flex shrink-0 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2"
             >
-              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="sm" status={naoPerturbe ? 'ocupado' : 'online'} />
+              <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="sm" moldura={perfil.molduraEquipada} status={naoPerturbe ? 'ocupado' : 'online'} />
               <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} />
             </Link>
           )}
