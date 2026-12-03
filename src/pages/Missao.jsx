@@ -29,6 +29,8 @@ import { XP, nivelDe } from '../lib/gamificacao';
 import { ehMembro, totalProtetores, validarCamposMissao, aceitaProtetores, missaoConcluida, acessoDe, situacaoEntrada } from '../lib/missoes';
 import { obterMissao, editarMissao, excluirMissao, acaoMissao, encerrarMissao, pedirEntrada, responderPedido } from '../lib/servicos';
 import { SeletorAcesso, SeloAcesso } from '../components/AcessoMissao';
+import BotaoConcluirComFoto from '../components/BotaoConcluirComFoto';
+import VisualizadorImagem from '../components/VisualizadorImagem';
 import AppHeader from '../components/AppHeader';
 import BotaoAmizade from '../components/BotaoAmizade';
 import ImagemSalva from '../components/ImagemSalva';
@@ -158,6 +160,7 @@ export default function Missao() {
   const [editando, setEditando] = useState(false);
   const [confirmandoEncerrar, setConfirmandoEncerrar] = useState(false);
   const [toast, setToast] = useState(null);
+  const [fotoAberta, setFotoAberta] = useState(null);
 
   const mostrarToast = (type, text) => {
     setToast({ type, text });
@@ -181,11 +184,11 @@ export default function Missao() {
     carregar();
   }, [carregar]);
 
-  const executarAcao = async (acao) => {
+  const executarAcao = async (acao, extras) => {
     try {
       setSalvando(true);
       const nivelAntes = nivelDe(perfil?.xp).numero;
-      const resposta = await acaoMissao(id, acao);
+      const resposta = await acaoMissao(id, acao, extras);
       setPerfil(resposta.perfil);
       await carregar();
 
@@ -347,10 +350,12 @@ export default function Missao() {
       );
     } else if (!ehCriador && !concluiu) {
       acaoPrincipal = (
-        <Button variant="ecological" disabled={salvando} onClick={() => executarAcao('concluir')}>
-          <FaFlagCheckered aria-hidden="true" />
-          {salvando ? 'Salvando...' : `Marcar como concluída (+${XP.concluir} XP)`}
-        </Button>
+        <BotaoConcluirComFoto
+          ocupado={salvando}
+          rotulo={`Concluir com foto (+${XP.concluir} XP)`}
+          onConcluir={(foto) => executarAcao('concluir', { foto })}
+          onErro={(m) => mostrarToast('error', m)}
+        />
       );
     } else if (concluiu) {
       acaoPrincipal = (
@@ -436,6 +441,36 @@ export default function Missao() {
             </div>
           </div>
         </section>
+
+        {Object.keys(missao.comprovacoes || {}).length > 0 && (
+          <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+            <h2 className="text-base font-bold text-foreground">Missão feita: fotos de quem concluiu</h2>
+            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {Object.entries(missao.comprovacoes)
+                .sort((a, b) => String(b[1].em).localeCompare(String(a[1].em)))
+                .map(([uidFoto, foto]) => {
+                  const autor = membros.find((m) => m.uid === uidFoto);
+                  return (
+                    <li key={uidFoto}>
+                      <button
+                        type="button"
+                        onClick={() => setFotoAberta(foto.imagemId)}
+                        aria-label={`Ver foto de ${autor?.nome || 'protetor'}`}
+                        className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl bg-foreground/5"
+                      >
+                        <ImagemSalva id={foto.imagemId} className="h-full w-full object-cover" />
+                        <span className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/70 to-transparent px-2 pb-1.5 pt-5 text-left text-xs font-bold text-white">
+                          {autor?.nome || 'Protetor'}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
+        )}
+
+        {fotoAberta && <VisualizadorImagem id={fotoAberta} alt="Foto de comprovação da missão" onFechar={() => setFotoAberta(null)} />}
 
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
           <Conversa

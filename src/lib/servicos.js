@@ -431,10 +431,13 @@ import {
   }
   
   // Entrar (engajar) ou concluir uma missão, com o XP correspondente.
-  export async function acaoMissao(id, acao) {
+  // Concluir pede uma foto de comprovação (data URL), que fica na galeria da missão.
+  export async function acaoMissao(id, acao, { foto = null } = {}) {
     if (acao !== 'engajar' && acao !== 'concluir') throw new Error('Ação inválida para esta missão.');
     const usuario = usuarioAtual();
     const uid = usuario.uid;
+    if (acao === 'concluir' && !foto) throw new Error('Envie uma foto mostrando a missão feita.');
+    const fotoId = acao === 'concluir' ? await enviarImagem(foto, 'chat') : null;
   
     const resultado = await runTransaction(db, async (transacao) => {
       const refMissao = doc(db, 'missoes', id);
@@ -464,7 +467,10 @@ import {
       } else {
         if (!missao.participantIds.includes(uid)) throw new Error('Engaje-se na missão antes de concluí-la.');
         if (missao.concluidoPor.includes(uid)) throw new Error('Você já concluiu esta missão.');
-        mudancaMissao = { concluidoPor: [...missao.concluidoPor, uid] };
+        mudancaMissao = {
+          concluidoPor: [...missao.concluidoPor, uid],
+          comprovacoes: { ...(missao.comprovacoes || {}), [uid]: { imagemId: fotoId, em: new Date().toISOString() } },
+        };
         xpGanho = XP.concluir;
         const aneis = perfil.aneisConcluidos || [];
         mudancaPerfil = {
@@ -483,6 +489,9 @@ import {
         perfilDados: perfilFinal,
         xpGanho,
       };
+    }).catch(async (erro) => {
+      if (fotoId) await apagarImagem(fotoId).catch(() => {});
+      throw erro;
     });
   
     atualizarCachePerfil(uid, resultado.perfilDados);

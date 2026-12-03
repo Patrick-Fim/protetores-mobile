@@ -46,6 +46,7 @@ import SeletorImagem from '../components/SeletorImagem';
 import { listarMissoes, editarPerfil, acaoMissao } from '../lib/servicos';
 import ImagemSalva from '../components/ImagemSalva';
 import HistoricoPerfil from '../components/HistoricoPerfil';
+import BotaoConcluirComFoto from '../components/BotaoConcluirComFoto';
 import { useParametro, useTelaAtiva } from '../lib/rotas';
 
 function CartaoNumero({ Icon, rotulo, valor, detalhe, cor = 'text-primary-text bg-primary/10' }) {
@@ -239,11 +240,11 @@ export default function Perfil() {
       mostrarToast('success', 'Perfil atualizado!');
     };
 
-    const concluirMissao = async (missao) => {
+    const concluirMissao = async (missao, foto) => {
       try {
         setConcluindo(missao.id);
         const nivelAntes = nivelDe(perfil.xp).numero;
-        const resposta = await acaoMissao(missao.id, 'concluir');
+        const resposta = await acaoMissao(missao.id, 'concluir', { foto });
         setPerfil(resposta.perfil);
         setMissoes((lista) => lista.map((m) => (m.id === missao.id ? resposta.missao : m)));
         const novoNivel = nivelDe(resposta.perfil.xp);
@@ -415,10 +416,12 @@ export default function Perfil() {
                             <p className="text-xs text-foreground-muted">{missao.location}</p>
                           </div>
                         </div>
-                        <Button variant="ecological" size="sm" disabled={concluindo === missao.id} onClick={() => concluirMissao(missao)}>
-                          <FaCircleCheck aria-hidden="true" />
-                          {concluindo === missao.id ? 'Concluindo...' : 'Marcar como concluída'}
-                        </Button>
+                        <BotaoConcluirComFoto
+                          size="sm"
+                          ocupado={concluindo === missao.id}
+                          onConcluir={(foto) => concluirMissao(missao, foto)}
+                          onErro={(m) => mostrarToast('error', m)}
+                        />
                       </li>
                     );
                   })}

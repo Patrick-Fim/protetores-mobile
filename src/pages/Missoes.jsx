@@ -14,6 +14,7 @@ import { totalProtetores, aceitaProtetores, missaoConcluida, situacaoEntrada } f
 import SeloPrazo from '../components/SeloPrazo';
 import { useAuth } from '../context/AuthContext';
 import { listarMissoes, excluirMissao, acaoMissao } from '../lib/servicos';
+import BotaoConcluirComFoto from '../components/BotaoConcluirComFoto';
 import {
   FaHandshake,
   FaFlagCheckered,
@@ -112,12 +113,12 @@ export default function Missoes() {
     }
   };
 
-  const handleAcaoMissao = async (acao) => {
+  const handleAcaoMissao = async (acao, extras) => {
     if (!selectedMission) return;
     try {
       setAcaoEmAndamento(true);
       const nivelAntes = nivelDe(perfil?.xp).numero;
-      const resposta = await acaoMissao(selectedMission.id, acao);
+      const resposta = await acaoMissao(selectedMission.id, acao, extras);
 
       setPerfil(resposta.perfil);
       setMissoes((lista) => lista.map((m) => (m.id === resposta.missao.id ? resposta.missao : m)));
@@ -467,10 +468,13 @@ export default function Missoes() {
                       )}
 
                       {usuario && estadoDe(selectedMission) === 'engajada' && (
-                        <Button variant="ecological" size="sm" disabled={acaoEmAndamento} onClick={() => handleAcaoMissao('concluir')}>
-                          <FaFlagCheckered aria-hidden="true" />
-                          {acaoEmAndamento ? 'Salvando...' : `Marcar como concluída (+${XP.concluir} XP)`}
-                        </Button>
+                        <BotaoConcluirComFoto
+                          size="sm"
+                          ocupado={acaoEmAndamento}
+                          rotulo={`Concluir com foto (+${XP.concluir} XP)`}
+                          onConcluir={(foto) => handleAcaoMissao('concluir', { foto })}
+                          onErro={(m) => mostrarToast('error', m)}
+                        />
                       )}
 
                       {usuario && estadoDe(selectedMission) === null && (
