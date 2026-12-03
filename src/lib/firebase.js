@@ -1,6 +1,11 @@
 // Conexão única com o Firebase (Firestore).
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 
 export const firebaseConfig = {
   apiKey: "AIzaSyDJejQ_Ct66sntp7balwc4mPWCSAA8RfcM",
@@ -14,4 +19,17 @@ export const firebaseConfig = {
 // Evita reinicializar o app no hot-reload do Next.
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-export const db = getFirestore(app);
+// Cache no aparelho: o que já foi aberto (feed, missões, conversas) continua aparecendo
+// sem internet, e o que for gravado offline sobe sozinho quando a conexão voltar.
+function criarBanco() {
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    });
+  } catch {
+    // Já inicializado (hot-reload) ou navegador sem IndexedDB.
+    return getFirestore(app);
+  }
+}
+
+export const db = criarBanco();

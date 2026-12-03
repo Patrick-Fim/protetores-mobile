@@ -18,6 +18,7 @@ import { NotificacoesProvider } from './context/NotificacoesContext';
 import Notificacoes from './pages/Notificacoes';
 import Moderacao from './pages/Moderacao';
 import Loja from './pages/Loja';
+import AvisoOffline from './components/AvisoOffline';
 import NotificadorConquistas from './components/NotificadorConquistas';
 import ChatFlutuante from './components/ChatFlutuante';
 import ProtecaoErro from './components/ProtecaoErro';
@@ -97,6 +98,7 @@ const App = () => (
             <TransicaoAbas />
             <NotificadorConquistas />
             <ChatFlutuante />
+            <AvisoOffline />
           </IonReactRouter>
         </NotificacoesProvider>
         </AmigosProvider>

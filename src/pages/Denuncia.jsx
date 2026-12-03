@@ -11,6 +11,7 @@ import { RINGS, getRing } from '../lib/rings';
 import Campo, { classeCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
 import { criarMissao } from '../lib/servicos';
+import { ehErroDeConexao, guardarDenuncia, useFila } from '../lib/offline';
 import { hoje } from '../lib/datas';
 import { validarCampoDenuncia, validarDenuncia } from '../validators/denuncia';
 import {
@@ -50,6 +51,8 @@ export default function Denuncia() {
 
   const [formData, setFormData] = useState(ESTADO_INICIAL);
   const [capa, setCapa] = useState(null);
+  const [guardada, setGuardada] = useState(false);
+  const pendentes = useFila(usuario?.uid).length;
 
   useEffect(() => {
     if (!perfil) return;
@@ -95,8 +98,20 @@ export default function Denuncia() {
     e.preventDefault();
     setApiError('');
     setSuccessMessage('');
+    setGuardada(false);
 
     if (!validateForm()) return;
+
+    // Sem internet: guarda no aparelho e envia sozinho quando a conexão voltar.
+    const guardarParaDepois = () => {
+      guardarDenuncia(formData, capa, usuario.uid);
+      setGuardada(true);
+      setSuccessMessage('Você está sem internet. A denúncia ficou guardada no celular e será enviada sozinha quando a conexão voltar.');
+      setFormData({ ...ESTADO_INICIAL, reporterName: perfil?.nome || '', reporterEmail: usuario?.email || '' });
+      setCapa(null);
+      setErrors({});
+    };
+    if (!navigator.onLine) return guardarParaDepois();
 
     try {
       setSubmitting(true);
@@ -120,7 +135,8 @@ export default function Denuncia() {
       setCapa(null);
       setErrors({});
     } catch (err) {
-      setApiError(err.message);
+      if (ehErroDeConexao(err)) guardarParaDepois();
+      else setApiError(err.message);
     } finally {
       setSubmitting(false);
     }
@@ -184,12 +200,18 @@ export default function Denuncia() {
                     <FaCircleCheck aria-hidden="true" className="mt-0.5 shrink-0 text-xl text-accent-text" />
                     <div className="space-y-1">
                       <p className="font-bold text-accent-text">{successMessage}</p>
-                      <Link to="/missoes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground underline-offset-4 hover:underline">
+                      {!guardada && <Link to="/missoes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground underline-offset-4 hover:underline">
                         Ir para o Painel de Missões
                         <FaArrowRight aria-hidden="true" />
-                      </Link>
+                      </Link>}
                     </div>
                   </div>
+                )}
+
+                {pendentes > 0 && (
+                  <p role="status" className="rounded-2xl border border-border bg-foreground/5 p-4 text-sm font-semibold text-foreground">
+                    {pendentes} {pendentes === 1 ? 'denúncia guardada aguardando' : 'denúncias guardadas aguardando'} internet para ser enviada.
+                  </p>
                 )}
 
                 {apiError && (
