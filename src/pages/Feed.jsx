@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   IonContent,
   IonInfiniteScroll,
@@ -8,12 +8,17 @@ import {
   IonRefresher,
   IonRefresherContent,
 } from '@ionic/react';
-import { FaComments, FaRightToBracket } from 'react-icons/fa6';
+import { FaComments, FaRightToBracket, FaMagnifyingGlass, FaHashtag, FaXmark, FaArrowTrendUp } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
 import NovoPost from '../components/NovoPost';
 import PostCard from '../components/PostCard';
 import Aviso, { useAviso } from '../components/Aviso';
-import { ouvirFeed, pontuacaoPost } from '../lib/feed';
+import { assuntosEmAlta, filtrarPosts, ouvirFeed, ouvirPostsPorTag, pontuacaoPost } from '../lib/feed';
+import { buscarProtetores } from '../lib/servicos';
+import { useParametro } from '../lib/rotas';
+import CampoBusca from '../components/CampoBusca';
+import Avatar from '../components/Avatar';
+import LinkPerfil from '../components/LinkPerfil';
 import { useAuth } from '../context/AuthContext';
 
 const POR_PAGINA = 20;
@@ -45,6 +50,40 @@ export default function Feed() {
   const [aba, setAba] = useState('recentes');
   const [versao, setVersao] = useState(0);
   const [aviso, mostrarAviso, fecharAviso] = useAviso();
+  const navigate = useNavigate();
+  const tag = useParametro('/feed', 'tag');
+  const [postsTag, setPostsTag] = useState(null);
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [pessoas, setPessoas] = useState([]);
+
+  // Feed de uma #tag (aberta pelo link na publicação ou pelos assuntos em alta).
+  useEffect(() => {
+    if (!tag) {
+      setPostsTag(null);
+      return undefined;
+    }
+    setPostsTag(null);
+    return ouvirPostsPorTag(tag, setPostsTag, () => setPostsTag([]));
+  }, [tag, versao]);
+
+  // Busca de pessoas (com uma pausa para não buscar a cada letra).
+  useEffect(() => {
+    const termo = busca.trim();
+    if (termo.length < 2 || termo.startsWith('#')) {
+      setPessoas([]);
+      return undefined;
+    }
+    const t = setTimeout(() => buscarProtetores(termo).then((r) => setPessoas(r.slice(0, 8))).catch(() => setPessoas([])), 350);
+    return () => clearTimeout(t);
+  }, [busca]);
+
+  const emAlta = useMemo(() => assuntosEmAlta(posts), [posts]);
+  const abrirTag = (t) => {
+    setBusca('');
+    setBuscaAberta(false);
+    navigate(`/feed?tag=${encodeURIComponent(t)}`);
+  };
 
   useEffect(() => {
     setErro('');
@@ -63,17 +102,32 @@ export default function Feed() {
   }, [quantidade, versao]);
 
   const lista = useMemo(() => {
-    if (!posts) return null;
-    if (aba === 'recentes') return posts;
+    const base = tag ? postsTag : posts;
+    if (!base) return null;
+    const filtrados = filtrarPosts(base, busca.replace(/^#/, ''));
+    if (aba === 'recentes') return filtrados;
     const agora = Date.now();
-    return [...posts].sort((a, b) => pontuacaoPost(b, agora) - pontuacaoPost(a, agora));
-  }, [posts, aba]);
+    return [...filtrados].sort((a, b) => pontuacaoPost(b, agora) - pontuacaoPost(a, agora));
+  }, [posts, postsTag, tag, busca, aba]);
 
-  const temMais = posts && posts.length >= quantidade;
+  const temMais = !tag && !busca && posts && posts.length >= quantidade;
 
   return (
     <IonPage>
-      <AppHeader titulo="Feed" />
+      <AppHeader
+        titulo="Feed"
+        acoes={
+          <button
+            type="button"
+            onClick={() => setBuscaAberta((v) => !v)}
+            aria-label="Buscar no feed"
+            aria-expanded={buscaAberta}
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition active:scale-95 active:bg-foreground/10"
+          >
+            <FaMagnifyingGlass aria-hidden="true" />
+          </button>
+        }
+      />
 
       <IonContent fullscreen>
         <IonRefresher
@@ -105,7 +159,79 @@ export default function Feed() {
             ))}
           </div>
 
-          {!carregando && usuario && (
+          {buscaAberta && (
+            <div className="border-b border-border px-4 py-3 animate-fadeIn">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (busca.trim().startsWith('#') && busca.trim().length > 2) abrirTag(busca.trim().slice(1));
+                }}
+              >
+                <CampoBusca
+                  id="busca-feed"
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Buscar publicações, pessoas ou #tags"
+                  rotulo="Buscar no feed"
+                />
+              </form>
+              {pessoas.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-foreground-muted">Pessoas</p>
+                  <div className="-mx-1 mt-2 flex gap-3 overflow-x-auto px-1 pb-1">
+                    {pessoas.map((p) => (
+                      <LinkPerfil key={p.uid} uid={p.uid} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center text-inherit no-underline">
+                        <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} />
+                        <span className="w-full truncate text-xs font-semibold text-foreground">{p.nome}</span>
+                      </LinkPerfil>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tag ? (
+            <div className="flex items-center gap-3 border-b border-border bg-primary/5 px-4 py-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-dark text-white dark:text-slate-950">
+                <FaHashtag aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-black text-foreground">#{tag}</p>
+                <p className="text-xs text-foreground-muted">
+                  {postsTag ? `${postsTag.length} ${postsTag.length === 1 ? 'publicação' : 'publicações'}` : 'Carregando...'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/feed')}
+                aria-label="Voltar para o feed completo"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-foreground-muted hover:bg-foreground/5"
+              >
+                <FaXmark aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            emAlta.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto border-b border-border px-4 py-2.5" aria-label="Assuntos em alta">
+                <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-foreground-muted">
+                  <FaArrowTrendUp aria-hidden="true" /> Em alta
+                </span>
+                {emAlta.map(({ tag: t, total }) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => abrirTag(t)}
+                    className="shrink-0 cursor-pointer rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-primary-text active:scale-95"
+                  >
+                    #{t} <span className="font-normal text-foreground-muted">{total}</span>
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+
+          {!carregando && usuario && !tag && (
             <NovoPost onPublicado={() => mostrarAviso('sucesso', 'Publicado! +5 XP para você e seu time')} onErro={(m) => mostrarAviso('erro', m)} />
           )}
 
@@ -132,8 +258,10 @@ export default function Feed() {
             !erro && (
               <div className="px-6 py-16 text-center">
                 <FaComments aria-hidden="true" className="mx-auto text-4xl text-primary-text/60" />
-                <p className="mt-3 font-bold text-foreground">Ainda não há publicações.</p>
-                <p className="mt-1 text-sm text-foreground-muted">Seja o primeiro a contar o que está acontecendo na sua região!</p>
+                <p className="mt-3 font-bold text-foreground">{busca || tag ? 'Nada encontrado.' : 'Ainda não há publicações.'}</p>
+                <p className="mt-1 text-sm text-foreground-muted">
+                  {busca || tag ? 'Tente outra palavra ou #tag.' : 'Seja o primeiro a contar o que está acontecendo na sua região!'}
+                </p>
               </div>
             )
           ) : (

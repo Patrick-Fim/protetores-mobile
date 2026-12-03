@@ -50,6 +50,51 @@ const comDados = (snap) => ({
   ...snap.data(),
 });
 
+// ---------- Hashtags ----------
+// "#Reciclagem" e "#reciclágem" viram a mesma tag: "reciclagem".
+export const normalizarTag = (tag) =>
+  String(tag || '')
+    .replace(/^#/, '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+export const REGEX_HASHTAG = /#([\p{L}\p{N}_]{2,30})/gu;
+
+export function extrairHashtags(texto) {
+  const tags = [...String(texto || '').matchAll(REGEX_HASHTAG)].map((m) => normalizarTag(m[1]));
+  return [...new Set(tags)].slice(0, 10);
+}
+
+// Tags mais usadas nas publicações carregadas (as mais recentes pesam igual).
+export function assuntosEmAlta(posts, quantos = 8) {
+  const contagem = new Map();
+  (posts || []).forEach((p) => (p.hashtags || []).forEach((t) => contagem.set(t, (contagem.get(t) || 0) + 1)));
+  return [...contagem.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, quantos)
+    .map(([tag, total]) => ({ tag, total }));
+}
+
+// Publicações com uma tag (ordena no aparelho: sem índice composto).
+export function ouvirPostsPorTag(tag, aoMudar, aoErrar) {
+  const consulta = query(collection(db, 'posts'), where('hashtags', 'array-contains', normalizarTag(tag)), limit(60));
+  return onSnapshot(
+    consulta,
+    (snap) => aoMudar(snap.docs.map(comDados).sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)))),
+    (erro) => aoErrar?.(erro)
+  );
+}
+
+// Busca simples (sem servidor de busca): procura no texto, no nome do autor e nas tags.
+export function filtrarPosts(posts, termo) {
+  const busca = normalizarTag(termo).trim();
+  if (!busca) return posts;
+  return (posts || []).filter((p) =>
+    [p.texto, p.autorNome, ...(p.hashtags || [])].some((campo) => normalizarTag(campo).includes(busca))
+  );
+}
+
 // Acompanha as publicações mais recentes em tempo real. Devolve a função para parar.
 export function ouvirFeed(quantidade, aoMudar, aoErrar) {
   const consulta = query(collection(db, 'posts'), orderBy('criadoEm', 'desc'), limit(quantidade));
@@ -103,6 +148,7 @@ export async function publicarPost({ texto, imagem }, perfil) {
   await addDoc(collection(db, 'posts'), {
     ...autorDe(usuario, perfil),
     texto: conteudo,
+    hashtags: extrairHashtags(conteudo),
     imagemId,
     curtidas: [],
     totalCurtidas: 0,

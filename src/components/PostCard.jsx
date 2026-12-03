@@ -4,6 +4,7 @@ import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
+import TextoComTags from './TextoComTags';
 import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
 import { tempoRelativo } from '../lib/datas';
@@ -118,7 +119,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
 
         {post.texto && (
           <p className={`mt-1 whitespace-pre-wrap break-words text-[15px] leading-snug text-foreground ${completo ? '' : 'line-clamp-[10]'}`}>
-            {post.texto}
+            <TextoComTags texto={post.texto} />
           </p>
         )}
 
