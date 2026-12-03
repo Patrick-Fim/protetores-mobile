@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FaImage, FaXmark, FaSquarePollVertical, FaPlus } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import CampoRevisado from './RevisaoTexto';
+import { useMencoes } from './SugestoesMencao';
 import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { comprimirImagem } from '../lib/imagens';
 import { FEED, publicarPost } from '../lib/feed';
@@ -36,12 +37,14 @@ export default function NovoPost({ onPublicado, onErro }) {
     proporcoes: [PROPORCOES.original, PROPORCOES.quadrado, PROPORCOES.retrato, PROPORCOES.paisagem],
   });
 
+  const mencoes = useMencoes(texto, setTexto);
+
   const publicar = async (e) => {
     e.preventDefault();
     if (!podePublicar) return;
     try {
       setEnviando(true);
-      const perfilAtualizado = await publicarPost({ texto, imagem, enquete: opcoes }, perfil);
+      const perfilAtualizado = await publicarPost({ texto, imagem, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
       setImagem(null);
@@ -64,12 +67,14 @@ export default function NovoPost({ onPublicado, onErro }) {
         <CampoRevisado
           id="novo-post"
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={mencoes.aoMudar}
+          onSelect={mencoes.aoSelecionar}
           rows={2}
           maxLength={FEED.limiteTexto + 50}
           placeholder={opcoes ? 'Faça uma pergunta...' : 'O que está acontecendo na sua região?'}
           className="min-h-14 pt-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
         />
+        {mencoes.painel}
 
         {opcoes && (
           <div className="mt-2 space-y-2 rounded-2xl border border-border p-3">

@@ -24,6 +24,10 @@ export const TIPOS_NOTIFICACAO = {
   story: 'viu seu story',
   pedidoMissao: 'pediu para entrar na sua missão',
   missaoAprovada: 'aprovou sua entrada na missão',
+  mencao: 'mencionou você',
+  resposta: 'respondeu seu comentário',
+  curtidaComentario: 'curtiu seu comentário',
+  reacaoStory: 'reagiu ao seu story',
 };
 
 const caixa = (uid) => collection(db, 'notificacoes', uid, 'itens');

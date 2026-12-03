@@ -8,6 +8,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDoc,
   getDocs,
   increment,
   limit,
@@ -25,6 +26,15 @@ import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
 import { notificar } from './notificacoes';
 import { ehVerificado } from './ligas';
+import { REGEX_MENCAO } from './mencoes';
+
+// Só ficam as menções cujo @ ainda está no texto; avisa quem foi mencionado.
+const mencoesValidas = (texto, mencoes) => {
+  const handles = new Set([...String(texto || '').matchAll(REGEX_MENCAO)].map((m) => m[1].toLowerCase()));
+  return (mencoes || []).filter((m) => handles.has(String(m.handle).toLowerCase())).slice(0, 10);
+};
+const avisarMencionados = (mencoes, postId, texto) =>
+  mencoes.forEach((m) => notificar(m.uid, 'mencao', { postId, texto }));
 
 export const FEED = {
   limiteTexto: 500,
@@ -149,7 +159,7 @@ export function ouvirComentarios(id, aoMudar, aoErrar) {
 
 // Publica um texto e/ou uma imagem (data URL já comprimida) e ganha XP.
 // Devolve o perfil atualizado (ou null se o XP não puder ser somado agora).
-export async function publicarPost({ texto, imagem, enquete = null }, perfil) {
+export async function publicarPost({ texto, imagem, enquete = null, mencoes = [] }, perfil) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
   if (!conteudo && !imagem) throw new Error('Escreva algo ou escolha uma imagem.');
@@ -163,10 +173,12 @@ export async function publicarPost({ texto, imagem, enquete = null }, perfil) {
   }
 
   const imagemId = imagem ? await enviarImagem(imagem, 'chat') : null;
-  await addDoc(collection(db, 'posts'), {
+  const marcados = mencoesValidas(conteudo, mencoes);
+  const novo = await addDoc(collection(db, 'posts'), {
     ...autorDe(usuario, perfil),
     texto: conteudo,
     hashtags: extrairHashtags(conteudo),
+    mencoes: marcados,
     ...(opcoes ? { enquete: { opcoes: opcoes.slice(0, 4), votos: {} } } : {}),
     imagemId,
     curtidas: [],
@@ -175,7 +187,30 @@ export async function publicarPost({ texto, imagem, enquete = null }, perfil) {
     visualizadoPor: [],
     criadoEm: new Date().toISOString(),
   });
+  avisarMencionados(marcados, novo.id, conteudo);
   return ganharXp(XP.publicar).catch(() => null);
+}
+
+// O autor corrige o texto da publicação (as #tags acompanham).
+export async function editarPost(post, texto) {
+  const usuario = usuarioAtual();
+  if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode editar esta publicação.');
+  const conteudo = String(texto || '').trim();
+  if (!conteudo && !post.imagemId) throw new Error('A publicação não pode ficar vazia.');
+  if (post.enquete && !conteudo) throw new Error('A enquete precisa de uma pergunta.');
+  if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
+  await updateDoc(doc(db, 'posts', post.id), {
+    texto: conteudo,
+    hashtags: extrairHashtags(conteudo),
+    mencoes: mencoesValidas(conteudo, post.mencoes),
+    editadoEm: new Date().toISOString(),
+  });
+}
+
+// Busca várias publicações pelo id (as que foram apagadas ficam de fora).
+export async function listarPostsPorIds(ids) {
+  const snaps = await Promise.all(ids.slice(-100).map((id) => getDoc(doc(db, 'posts', id)).catch(() => null)));
+  return snaps.filter((s) => s?.exists()).map(comDados).sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
 }
 
 // Curte ou descurte (só mexe nos campos de curtida).
@@ -240,7 +275,8 @@ export async function registrarVisualizacao(post) {
 }
 
 // Comenta e atualiza o contador da publicação na mesma gravação.
-export async function comentar(postId, texto, perfil, autorPost = null) {
+// respostaA: { id, autorUid, autorNome } do comentário respondido (as respostas ficam abaixo dele).
+export async function comentar(postId, texto, perfil, autorPost = null, { respostaA = null, mencoes = [] } = {}) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
   if (!conteudo) throw new Error('Escreva um comentário.');
@@ -248,15 +284,37 @@ export async function comentar(postId, texto, perfil, autorPost = null) {
     throw new Error(`O comentário deve ter no máximo ${FEED.limiteComentario} caracteres.`);
   }
 
+  const marcados = mencoesValidas(conteudo, mencoes);
   const lote = writeBatch(db);
   lote.set(doc(collection(db, 'posts', postId, 'comentarios')), {
     ...autorDe(usuario, perfil),
     texto: conteudo,
+    mencoes: marcados,
+    curtidas: [],
+    ...(respostaA ? { respostaA: { id: respostaA.id, autorUid: respostaA.autorUid, autorNome: respostaA.autorNome } } : {}),
     criadoEm: new Date().toISOString(),
   });
   lote.update(doc(db, 'posts', postId), { totalComentarios: increment(1) });
   await lote.commit();
   notificar(autorPost, 'comentario', { postId, texto: conteudo });
+  if (respostaA && respostaA.autorUid !== autorPost) notificar(respostaA.autorUid, 'resposta', { postId, texto: conteudo });
+  avisarMencionados(marcados.filter((m) => m.uid !== autorPost && m.uid !== respostaA?.autorUid), postId, conteudo);
+}
+
+// Curte ou descurte um comentário (só o próprio uid).
+export async function alternarCurtidaComentario(postId, comentario) {
+  const usuario = usuarioAtual();
+  const curtiu = (comentario.curtidas || []).includes(usuario.uid);
+  await updateDoc(doc(db, 'posts', postId, 'comentarios', comentario.id), {
+    curtidas: curtiu ? arrayRemove(usuario.uid) : arrayUnion(usuario.uid),
+  });
+  if (!curtiu) {
+    notificar(comentario.autorUid, 'curtidaComentario', {
+      postId,
+      texto: comentario.texto,
+      idFixo: `curtidaComentario_${comentario.id}_${usuario.uid}`,
+    });
+  }
 }
 
 // O autor apaga o próprio comentário.
