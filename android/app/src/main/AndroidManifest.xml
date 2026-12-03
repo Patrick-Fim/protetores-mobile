@@ -34,6 +34,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Câmera: o app só pede quando a pessoa escolhe "Tirar foto". A galeria usa o seletor de fotos do Android (sem permissão). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Avisos na barra de notificações (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Localização: só é pedida quando a pessoa toca em "Perto de mim" no mapa das missões. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

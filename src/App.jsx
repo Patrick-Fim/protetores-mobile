@@ -21,6 +21,7 @@ import Loja from './pages/Loja';
 import AvisoOffline from './components/AvisoOffline';
 import NotificadorConquistas from './components/NotificadorConquistas';
 import ChatFlutuante from './components/ChatFlutuante';
+import AvisosCelular from './components/AvisosCelular';
 import ProtecaoErro from './components/ProtecaoErro';
 import Abertura from './components/Abertura';
 import TransicaoAbas from './components/TransicaoAbas';
@@ -98,6 +99,7 @@ const App = () => (
             <TransicaoAbas />
             <NotificadorConquistas />
             <ChatFlutuante />
+            <AvisosCelular />
             <AvisoOffline />
           </IonReactRouter>
         </NotificacoesProvider>
