@@ -222,6 +222,34 @@ ion-tab-button {
 }
 .animate-encher { animation: encher 0.9s ease-out both; transform-origin: left; }
 
+/* 9. Chat: mensagens entram pela lateral (minhas pela direita, dos outros pela esquerda). */
+@keyframes entrarDireita {
+  0% { opacity: 0; transform: translateX(60px) scale(0.92); }
+  70% { opacity: 1; transform: translateX(-4px) scale(1.01); }
+  100% { transform: translateX(0) scale(1); }
+}
+@keyframes entrarEsquerda {
+  0% { opacity: 0; transform: translateX(-60px) scale(0.92); }
+  70% { opacity: 1; transform: translateX(4px) scale(1.01); }
+  100% { transform: translateX(0) scale(1); }
+}
+.animate-entrarDireita { animation: entrarDireita 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.animate-entrarEsquerda { animation: entrarEsquerda 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+
+/* Menu da mensagem subindo de baixo. */
+@keyframes subirMenu {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-subirMenu { animation: subirMenu 0.22s ease-out both; }
+
+/* Mensagem respondida piscando ao ser encontrada. */
+@keyframes destacarMensagem {
+  0%, 100% { background-color: transparent; }
+  30%, 70% { background-color: color-mix(in srgb, var(--primary) 22%, transparent); }
+}
+.animate-destacarMensagem { animation: destacarMensagem 1.4s ease-in-out both; }
+
 /* Respeita quem prefere menos movimento (acessibilidade). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -458,7 +458,8 @@ import {
   
   // Envia uma mensagem (texto e/ou imagem) em qualquer conversa.
   // caminho: onde ficam as mensagens, ex.: ['missoes', id, 'mensagens'], ['times', 'fogo', 'mensagens'].
-  export async function enviarMensagem(caminho, { texto, imagem }, perfil) {
+  // extras: { resposta: {id, autorNome, texto, temImagem}, encaminhada: true } (ver lib/chat.js).
+  export async function enviarMensagem(caminho, { texto, imagem, resposta = null, encaminhada = false }, perfil) {
     const usuario = usuarioAtual();
     const conteudo = String(texto || '').trim();
     if (!conteudo && !imagem) throw new Error('Escreva uma mensagem ou envie uma imagem.');
@@ -475,6 +476,8 @@ import {
       texto: conteudo,
       imagem: imagem || null,
       apagada: false,
+      resposta: resposta || null,
+      encaminhada: Boolean(encaminhada),
       criadoEm: new Date().toISOString(),
     });
   }

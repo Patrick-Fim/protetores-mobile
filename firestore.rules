@@ -10,6 +10,24 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // ---------- Chat: o que cada um pode alterar numa mensagem ----------
+    // Autor: edita/apaga a própria mensagem (sem trocar o autor).
+    function autorDaMensagem() {
+      return logado()
+        && resource.data.autorUid == request.auth.uid
+        && request.resource.data.autorUid == resource.data.autorUid;
+    }
+    // Qualquer participante: só a própria reação (reacoes.<seu uid>).
+    function soMinhaReacao() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reacoes'])
+        && request.resource.data.reacoes.diff(resource.data.get('reacoes', {})).affectedKeys().hasOnly([request.auth.uid]);
+    }
+    // Qualquer participante: fixar/desafixar (quem fixa fica registrado).
+    function soFixacao() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fixada', 'fixadaEm', 'fixadaPor'])
+        && (request.resource.data.fixada == false || request.resource.data.fixadaPor == request.auth.uid);
+    }
+
     // ---------- Perfis ----------
     match /usuarios/{uid} {
       // Perfis são públicos (ranking, membros). Não guardamos e-mail aqui.
@@ -70,7 +88,7 @@ service cloud.firestore {
         allow create: if ehMembro()
           && request.resource.data.autorUid == request.auth.uid
           && request.resource.data.texto.size() <= 1000;
-        allow update: if logado() && resource.data.autorUid == request.auth.uid;
+        allow update: if autorDaMensagem() || (ehMembro() && (soMinhaReacao() || soFixacao()));
       }
     }
 
@@ -110,7 +128,7 @@ service cloud.firestore {
       allow create: if saoAmigos()
         && request.resource.data.autorUid == request.auth.uid
         && request.resource.data.texto.size() <= 1000;
-      allow update: if logado() && resource.data.autorUid == request.auth.uid;
+      allow update: if autorDaMensagem() || (saoAmigos() && (soMinhaReacao() || soFixacao()));
     }
 
     // ---------- Chat do time (anel favorito) ----------
@@ -123,7 +141,7 @@ service cloud.firestore {
       allow create: if doTime()
         && request.resource.data.autorUid == request.auth.uid
         && request.resource.data.texto.size() <= 1000;
-      allow update: if logado() && resource.data.autorUid == request.auth.uid;
+      allow update: if autorDaMensagem() || (doTime() && (soMinhaReacao() || soFixacao()));
     }
 
     // ---------- Imagens (foto de perfil, banner, capa) ----------

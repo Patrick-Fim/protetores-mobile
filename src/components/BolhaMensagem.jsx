@@ -1,5 +1,8 @@
+import { useRef } from 'react';
+import { FaChevronDown, FaShare, FaStar, FaThumbtack, FaCircleCheck, FaRegCircle } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import { getRing } from '../lib/rings';
+import { resumoReacoes } from '../lib/chat';
 
 const formatoHora = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
@@ -7,55 +10,147 @@ const formatoHora = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 });
 
-// Uma mensagem do chat: avatar e nome (dos outros), bolha com texto/imagem e horário.
+const SEGURAR_MS = 450; // segurar o dedo na mensagem abre o menu (como no WhatsApp)
+
+// Uma mensagem do chat: avatar e nome (dos outros), bolha com texto/imagem, horário,
+// resposta citada, selos (encaminhada, editada, favorita, fixada) e reações.
 // Cores vêm dos tokens --bolha-propria e --bolha-outra (src/styles/theme.css).
 export default function BolhaMensagem({
   mensagem,
   fotoId,
   minha = false,
   agrupada = false,
+  uidAtual,
+  favorita = false,
+  nova = false,
+  destacada = false,
+  modoSelecao = false,
+  selecionada = false,
+  onAlternarSelecao,
+  onAbrirMenu,
+  onReagir,
+  onIrParaResposta,
   onAbrirImagem,
   onImagemCarregada,
-  acoes,
 }) {
-  const { autorNome, autorAnel, texto, imagem, apagada, criadoEm } = mensagem;
+  const { autorNome, autorAnel, texto, imagem, apagada, criadoEm, resposta, encaminhada, editadaEm, fixada } = mensagem;
   const ring = getRing(autorAnel);
   const temImagem = Boolean(imagem) && !apagada;
   const hora = criadoEm ? formatoHora.format(new Date(criadoEm)) : '';
+  const reacoes = apagada ? [] : resumoReacoes(mensagem.reacoes, uidAtual);
+  const timer = useRef(null);
 
-  // Bolhas com foto têm largura fixa (estilo WhatsApp): a foto ocupa a bolha toda.
+  // Segurar o dedo (ou clique direito) abre o menu.
+  const iniciarToque = () => {
+    if (modoSelecao) return;
+    timer.current = setTimeout(() => {
+      navigator.vibrate?.(15);
+      onAbrirMenu?.();
+    }, SEGURAR_MS);
+  };
+  const cancelarToque = () => clearTimeout(timer.current);
+
   const corBolha = minha
     ? 'bg-bolha-propria text-bolha-propria-texto rounded-br-md'
     : 'bg-bolha-outra text-bolha-outra-texto border border-border rounded-bl-md';
   const corHora = minha ? 'text-bolha-propria-texto/90' : 'text-foreground-muted';
 
-  const horario = (classe = '') => (
-    <time dateTime={criadoEm} className={`block text-right text-[10px] ${corHora} ${classe}`}>
-      {hora}
-    </time>
+  const rodape = (classe = '') => (
+    <span className={`flex items-center justify-end gap-1 text-[10px] ${corHora} ${classe}`}>
+      {fixada && <FaThumbtack aria-label="Fixada" className="text-[9px]" />}
+      {favorita && <FaStar aria-label="Favorita" className="text-[9px]" />}
+      {editadaEm && !apagada && <span className="italic">editada</span>}
+      <time dateTime={criadoEm}>{hora}</time>
+    </span>
   );
 
+  // Animação de chegada: as minhas entram pela direita, as dos outros pela esquerda.
+  const animacao = nova ? (minha ? 'animate-entrarDireita' : 'animate-entrarEsquerda') : '';
+
   return (
-    <div className={`group flex items-end gap-2 ${minha ? 'flex-row-reverse' : ''} ${agrupada ? 'mt-1' : 'mt-3'}`}>
+    <div
+      id={`msg-${mensagem.id}`}
+      onClick={modoSelecao ? onAlternarSelecao : undefined}
+      className={`group relative flex items-end gap-2 rounded-xl transition-colors ${minha ? 'flex-row-reverse' : ''} ${
+        agrupada ? 'mt-1' : 'mt-3'
+      } ${modoSelecao ? 'cursor-pointer' : ''} ${selecionada ? 'bg-primary/15' : ''} ${destacada ? 'animate-destacarMensagem' : ''} ${animacao}`}
+    >
+      {modoSelecao && (
+        <span className={`self-center text-lg ${minha ? 'mr-auto pl-1' : ''} ${selecionada ? 'text-primary-text' : 'text-foreground-muted'}`} aria-hidden="true">
+          {selecionada ? <FaCircleCheck /> : <FaRegCircle />}
+        </span>
+      )}
+
       {!minha &&
         (agrupada ? <span className="w-8 shrink-0" /> : <Avatar nome={autorNome} anel={autorAnel} fotoId={fotoId} tamanho="sm" />)}
 
       <div className={`flex min-w-0 max-w-[80%] flex-col ${minha ? 'items-end' : 'items-start'}`}>
-        {!agrupada && !minha && (
-          <span className={`mb-1 ml-1 text-xs font-bold ${ring.text}`}>{autorNome}</span>
-        )}
+        {!agrupada && !minha && <span className={`mb-1 ml-1 text-xs font-bold ${ring.text}`}>{autorNome}</span>}
 
-        <div className={`rounded-2xl text-sm shadow-sm ${corBolha} ${temImagem ? 'w-64 max-w-full p-1 sm:w-72' : 'px-3.5 py-2'}`}>
+        <div
+          onPointerDown={iniciarToque}
+          onPointerUp={cancelarToque}
+          onPointerLeave={cancelarToque}
+          onPointerMove={cancelarToque}
+          onContextMenu={(e) => {
+            if (modoSelecao) return;
+            e.preventDefault();
+            onAbrirMenu?.();
+          }}
+          className={`relative select-none rounded-2xl text-sm shadow-sm [-webkit-touch-callout:none] ${corBolha} ${
+            temImagem ? 'w-64 max-w-full p-1 sm:w-72' : 'px-3.5 py-2 pr-7'
+          }`}
+        >
+          {/* Setinha do menu (como no WhatsApp) */}
+          {!modoSelecao && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAbrirMenu?.();
+              }}
+              aria-label="Opções da mensagem"
+              className={`absolute right-1 top-1 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[10px] opacity-70 transition group-hover:opacity-100 ${
+                temImagem ? 'bg-slate-950/50 text-white' : ''
+              }`}
+            >
+              <FaChevronDown aria-hidden="true" />
+            </button>
+          )}
+
+          {encaminhada && !apagada && (
+            <p className={`mb-0.5 flex items-center gap-1 text-[11px] italic opacity-80 ${temImagem ? 'px-2 pt-1' : ''}`}>
+              <FaShare aria-hidden="true" /> Encaminhada
+            </p>
+          )}
+
+          {/* Mensagem respondida */}
+          {resposta && !apagada && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onIrParaResposta?.(resposta.id);
+              }}
+              className={`mb-1.5 block w-full cursor-pointer rounded-lg border-l-4 px-2 py-1 text-left text-xs ${
+                minha ? 'border-white/70 bg-black/15' : 'border-primary bg-primary/10'
+              }`}
+            >
+              <span className="block font-bold">{resposta.autorNome}</span>
+              <span className="line-clamp-2 opacity-90">{resposta.texto || (resposta.temImagem ? '📷 Foto' : '')}</span>
+            </button>
+          )}
+
           {apagada ? (
             <>
               <p className="italic opacity-80">Mensagem apagada</p>
-              {horario('mt-1')}
+              {rodape('mt-1')}
             </>
           ) : temImagem ? (
             <>
               <button
                 type="button"
-                onClick={() => onAbrirImagem?.(imagem)}
+                onClick={() => !modoSelecao && onAbrirImagem?.(imagem)}
                 aria-label={`Ampliar imagem enviada por ${autorNome}`}
                 className="relative block w-full cursor-zoom-in overflow-hidden rounded-xl"
               >
@@ -63,32 +158,51 @@ export default function BolhaMensagem({
                   src={imagem}
                   alt={`Imagem enviada por ${autorNome}`}
                   onLoad={onImagemCarregada}
+                  draggable={false}
                   className="block h-auto max-h-80 w-full object-cover"
                 />
-                {/* Sem legenda, o horário fica sobre a foto */}
                 {!texto && (
-                  <span className="absolute bottom-1.5 right-2 rounded-full bg-slate-950/60 px-1.5 py-0.5 text-[10px] text-white">
-                    {hora}
-                  </span>
+                  <span className="absolute bottom-1.5 right-2 rounded-full bg-slate-950/60 px-1.5 py-0.5 text-[10px] text-white">{hora}</span>
                 )}
               </button>
               {texto && (
                 <div className="px-2 pb-1 pt-1.5">
                   <p className="whitespace-pre-wrap break-words">{texto}</p>
-                  {horario('mt-0.5')}
+                  {rodape('mt-0.5')}
                 </div>
               )}
             </>
           ) : (
             <>
               <p className="whitespace-pre-wrap break-words">{texto}</p>
-              {horario('mt-1')}
+              {rodape('mt-1')}
             </>
           )}
         </div>
-      </div>
 
-      {acoes}
+        {/* Reações (tocar alterna a sua) */}
+        {reacoes.length > 0 && (
+          <div className={`-mt-1.5 flex flex-wrap gap-1 ${minha ? 'mr-2 justify-end' : 'ml-2'}`}>
+            {reacoes.map((r) => (
+              <button
+                key={r.emoji}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReagir?.(r.emoji);
+                }}
+                aria-label={`${r.emoji} ${r.total}${r.minha ? ', sua reação' : ''}`}
+                className={`relative z-10 flex cursor-pointer items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs shadow-sm animate-scaleUp ${
+                  r.minha ? 'border-primary bg-primary/15' : 'border-border bg-card'
+                }`}
+              >
+                <span className="text-sm leading-none">{r.emoji}</span>
+                {r.total > 1 && <span className="font-semibold text-foreground">{r.total}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

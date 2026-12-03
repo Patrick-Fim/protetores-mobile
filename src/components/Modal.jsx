@@ -23,7 +23,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
   // Portal para document.body evita que o contain: layout do IonPage prenda o modal ou deixe a TabBar por cima.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"

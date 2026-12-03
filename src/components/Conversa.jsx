@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { collection, limitToLast, onSnapshot, orderBy, query } from 'firebase/firestore';
 import {
@@ -9,14 +9,32 @@ import {
   FaLock,
   FaComments,
   FaTriangleExclamation,
+  FaRegFaceSmile,
+  FaReply,
+  FaPen,
+  FaThumbtack,
+  FaRegCopy,
+  FaRegStar,
+  FaCheck,
 } from 'react-icons/fa6';
 import { db } from '../lib/firebase';
 import { hoje, diaAnterior } from '../lib/datas';
 import { CHAT } from '../lib/missoes';
 import { comprimirImagem } from '../lib/imagens';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
+import {
+  alternarFavoritas,
+  editarMensagem,
+  fixarMensagem,
+  lerFavoritas,
+  reagirMensagem,
+  resumoResposta,
+} from '../lib/chat';
 import { useAuth } from '../context/AuthContext';
 import BolhaMensagem from './BolhaMensagem';
+import MenuMensagem from './MenuMensagem';
+import SeletorEmoji from './SeletorEmoji';
+import { EncaminharMensagem, InfoMensagem } from './ModaisMensagem';
 
 const FUSO = 'America/Sao_Paulo';
 const formatoData = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', timeZone: FUSO });
@@ -36,6 +54,8 @@ function rotuloDia(iso) {
   if (dia === diaAnterior(atual)) return 'Ontem';
   return formatoData.format(new Date(iso));
 }
+
+const previa = (m) => m?.texto || (m?.imagem ? '📷 Foto' : '');
 
 // Conversa em tempo real, reutilizada no chat da missão, do time e nas conversas privadas.
 export default function Conversa({
@@ -64,34 +84,53 @@ export default function Conversa({
   const [erroEnvio, setErroEnvio] = useState('');
   const [arrastando, setArrastando] = useState(false);
   const [imagemAberta, setImagemAberta] = useState(null);
-  const [confirmandoApagar, setConfirmandoApagar] = useState(null);
+
+  // Recursos estilo WhatsApp
+  const [menuDe, setMenuDe] = useState(null);
+  const [infoDe, setInfoDe] = useState(null);
+  const [encaminharDe, setEncaminharDe] = useState(null);
+  const [respondendo, setRespondendo] = useState(null);
+  const [editando, setEditando] = useState(null);
+  const [selecionados, setSelecionados] = useState(null); // null = fora do modo de seleção
+  const [favoritas, setFavoritas] = useState(() => lerFavoritas(usuarioUid));
+  const [destacada, setDestacada] = useState(null);
+  const [emojisAbertos, setEmojisAbertos] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const [novas, setNovas] = useState(() => new Set());
 
   const listaRef = useRef(null);
   const textoRef = useRef(null);
   const arquivoRef = useRef(null);
   const pertoDoFim = useRef(true);
+  const idsConhecidos = useRef(null);
 
   // Escuta as mensagens em tempo real (últimas 80) direto do Firestore.
   useEffect(() => {
     if (!podeParticipar) return undefined;
-    const consulta = query(
-      collection(db, ...chaveCaminho.split('/')),
-      orderBy('criadoEm'),
-      limitToLast(80)
-    );
+    idsConhecidos.current = null;
+    const consulta = query(collection(db, ...chaveCaminho.split('/')), orderBy('criadoEm'), limitToLast(80));
     return onSnapshot(
       consulta,
       (snap) => {
-        setMensagens(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        // Só anima o que chega depois de abrir a conversa (o histórico aparece parado).
+        if (idsConhecidos.current) {
+          const chegaram = lista.filter((m) => !idsConhecidos.current.has(m.id)).map((m) => m.id);
+          if (chegaram.length) setNovas((atual) => new Set([...atual, ...chegaram]));
+        }
+        idsConhecidos.current = new Set(lista.map((m) => m.id));
+        setMensagens(lista);
         setErroConversa('');
         setCarregando(false);
       },
       () => {
-        setErroConversa('Não foi possível carregar a conversa. Verifique as regras do Firestore.');
+        setErroConversa('Não foi possível carregar a conversa. Verifique sua conexão.');
         setCarregando(false);
       }
     );
   }, [chaveCaminho, podeParticipar]);
+
+  useEffect(() => setFavoritas(lerFavoritas(usuarioUid)), [usuarioUid]);
 
   const rolarParaOFim = () => {
     const lista = listaRef.current;
@@ -112,6 +151,19 @@ export default function Conversa({
     return () => window.removeEventListener('keydown', aoTeclar);
   }, [imagemAberta]);
 
+  const mostrarAviso = useCallback((textoAviso) => {
+    setAviso(textoAviso);
+    setTimeout(() => setAviso((atual) => (atual === textoAviso ? '' : atual)), 2500);
+  }, []);
+
+  const fixada = useMemo(
+    () =>
+      mensagens
+        .filter((m) => m.fixada && !m.apagada)
+        .sort((a, b) => (b.fixadaEm || '').localeCompare(a.fixadaEm || ''))[0],
+    [mensagens]
+  );
+
   const aoRolar = () => {
     const lista = listaRef.current;
     pertoDoFim.current = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 120;
@@ -120,6 +172,19 @@ export default function Conversa({
   const ajustarAltura = (campo) => {
     campo.style.height = 'auto';
     campo.style.height = `${Math.min(campo.scrollHeight, 128)}px`;
+  };
+
+  // Rola até uma mensagem e faz ela piscar (resposta citada, mensagem fixada).
+  const irPara = (id) => {
+    const alvo = document.getElementById(`msg-${id}`);
+    if (!alvo) {
+      mostrarAviso('Essa mensagem é antiga e não está mais carregada.');
+      return;
+    }
+    alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setDestacada(null);
+    requestAnimationFrame(() => setDestacada(id));
+    setTimeout(() => setDestacada((d) => (d === id ? null : d)), 1500);
   };
 
   const anexarArquivo = async (arquivo) => {
@@ -144,22 +209,39 @@ export default function Conversa({
     }
   };
 
+  const limparCampo = () => {
+    setTexto('');
+    setImagem(null);
+    if (textoRef.current) {
+      textoRef.current.style.height = 'auto';
+      textoRef.current.focus();
+    }
+  };
+
   const enviar = async (e) => {
     e?.preventDefault();
     const conteudo = texto.trim();
-    if ((!conteudo && !imagem) || enviando) return;
+    if (enviando) return;
 
     try {
       setEnviando(true);
       setErroEnvio('');
-      await enviarMensagem(caminho, { texto: conteudo, imagem }, perfil);
-      setTexto('');
-      setImagem(null);
-      pertoDoFim.current = true;
-      if (textoRef.current) {
-        textoRef.current.style.height = 'auto';
-        textoRef.current.focus();
+      if (editando) {
+        await editarMensagem(caminho, editando, conteudo);
+        setEditando(null);
+        limparCampo();
+        return;
       }
+      if (!conteudo && !imagem) return;
+      await enviarMensagem(
+        caminho,
+        { texto: conteudo, imagem, resposta: respondendo ? resumoResposta(respondendo) : null },
+        perfil
+      );
+      setRespondendo(null);
+      setEmojisAbertos(false);
+      pertoDoFim.current = true;
+      limparCampo();
     } catch (err) {
       setErroEnvio(err.message);
     } finally {
@@ -167,15 +249,104 @@ export default function Conversa({
     }
   };
 
-  const apagar = async (idMensagem) => {
+  // Coloca o emoji onde está o cursor.
+  const inserirEmoji = (emoji) => {
+    const campo = textoRef.current;
+    const inicio = campo?.selectionStart ?? texto.length;
+    const fim = campo?.selectionEnd ?? texto.length;
+    const novo = texto.slice(0, inicio) + emoji + texto.slice(fim);
+    if (novo.length > CHAT.limiteTexto) return;
+    setTexto(novo);
+    requestAnimationFrame(() => {
+      if (!campo) return;
+      campo.selectionStart = campo.selectionEnd = inicio + emoji.length;
+      ajustarAltura(campo);
+    });
+  };
+
+  const executarComAviso = async (acao) => {
     try {
-      await apagarMensagem(caminho, idMensagem);
+      await acao();
     } catch (err) {
-      setErroEnvio(err.message);
-    } finally {
-      setConfirmandoApagar(null);
+      mostrarAviso(err.message || 'Não foi possível concluir a ação.');
     }
   };
+
+  const copiar = async (lista) => {
+    const conteudo = lista
+      .filter((m) => m.texto && !m.apagada)
+      .map((m) => (lista.length > 1 ? `${m.autorNome}: ${m.texto}` : m.texto))
+      .join('\n');
+    if (!conteudo) return mostrarAviso('Não há texto para copiar.');
+    try {
+      await navigator.clipboard.writeText(conteudo);
+      mostrarAviso(lista.length > 1 ? 'Mensagens copiadas' : 'Mensagem copiada');
+    } catch {
+      mostrarAviso('Não foi possível copiar.');
+    }
+  };
+
+  const favoritar = (ids) => {
+    const antes = ids.every((id) => favoritas.has(id));
+    setFavoritas(new Set(alternarFavoritas(usuarioUid, ids)));
+    mostrarAviso(antes ? 'Removida dos favoritos' : 'Adicionada aos favoritos ⭐');
+  };
+
+  const acoesDoMenu = (m) => {
+    const minha = m.autorUid === usuarioUid;
+    if (m.apagada) {
+      return { info: () => setInfoDe(m), selecionar: () => setSelecionados(new Set([m.id])) };
+    }
+    return {
+      info: () => setInfoDe(m),
+      responder: () => {
+        setEditando(null);
+        setRespondendo(m);
+        textoRef.current?.focus();
+      },
+      copiar: m.texto ? () => copiar([m]) : null,
+      encaminhar: () => setEncaminharDe(m),
+      fixar: () =>
+        executarComAviso(async () => {
+          await fixarMensagem(caminho, m);
+          mostrarAviso(m.fixada ? 'Mensagem desafixada' : 'Mensagem fixada 📌');
+        }),
+      favoritar: () => favoritar([m.id]),
+      editar:
+        minha && m.texto
+          ? () => {
+              setRespondendo(null);
+              setEditando(m);
+              setTexto(m.texto);
+              requestAnimationFrame(() => {
+                textoRef.current?.focus();
+                if (textoRef.current) ajustarAltura(textoRef.current);
+              });
+            }
+          : null,
+      selecionar: () => setSelecionados(new Set([m.id])),
+      apagar: minha ? () => executarComAviso(() => apagarMensagem(caminho, m.id)) : null,
+    };
+  };
+
+  // ---------- Modo de seleção ----------
+  const listaSelecionada = selecionados ? mensagens.filter((m) => selecionados.has(m.id)) : [];
+  const todasMinhas = listaSelecionada.length > 0 && listaSelecionada.every((m) => m.autorUid === usuarioUid && !m.apagada);
+
+  const alternarSelecao = (id) =>
+    setSelecionados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo.size ? novo : null;
+    });
+
+  const apagarSelecionadas = () =>
+    executarComAviso(async () => {
+      await Promise.all(listaSelecionada.map((m) => apagarMensagem(caminho, m.id)));
+      setSelecionados(null);
+      mostrarAviso('Mensagens apagadas');
+    });
 
   const aoColar = (e) => {
     const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
@@ -198,13 +369,13 @@ export default function Conversa({
           <FaLock aria-hidden="true" />
         </span>
         <h2 className="mt-4 text-lg font-bold text-foreground">{tituloBloqueado}</h2>
-        <p className="mt-2 max-w-sm text-sm text-foreground-muted">
-          {textoBloqueado}
-        </p>
+        <p className="mt-2 max-w-sm text-sm text-foreground-muted">{textoBloqueado}</p>
         {acaoBloqueado && <div className="mt-6">{acaoBloqueado}</div>}
       </section>
     );
   }
+
+  const menuMensagem = menuDe && mensagens.find((m) => m.id === menuDe.id);
 
   return (
     <section
@@ -221,28 +392,67 @@ export default function Conversa({
       }}
       onDrop={aoSoltar}
     >
-      {/* Cabeçalho */}
-      <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary-text">
-          <FaComments aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-bold text-foreground">{titulo}</h2>
-          <p className="text-xs text-foreground-muted">
-            {subtitulo}
-          </p>
+      {/* Cabeçalho: no modo de seleção vira a barra de ações; no balão (compacto) quem mostra o título é o balão. */}
+      {selecionados ? (
+        <div className="flex items-center gap-1 border-b border-border bg-primary/10 px-2 py-2">
+          <button type="button" onClick={() => setSelecionados(null)} aria-label="Cancelar seleção" className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-foreground">
+            <FaXmark aria-hidden="true" />
+          </button>
+          <span className="flex-1 font-bold text-foreground">
+            {selecionados.size} {selecionados.size === 1 ? 'selecionada' : 'selecionadas'}
+          </span>
+          <button type="button" onClick={() => copiar(listaSelecionada)} aria-label="Copiar selecionadas" className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-foreground">
+            <FaRegCopy aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => favoritar(listaSelecionada.map((m) => m.id))}
+            aria-label="Favoritar selecionadas"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-foreground"
+          >
+            <FaRegStar aria-hidden="true" />
+          </button>
+          {todasMinhas && (
+            <button type="button" onClick={apagarSelecionadas} aria-label="Apagar selecionadas" className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-danger-text">
+              <FaTrash aria-hidden="true" />
+            </button>
+          )}
         </div>
-      </div>
+      ) : (
+        !compacto && (
+          <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary-text">
+              <FaComments aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-bold text-foreground">{titulo}</h2>
+              <p className="text-xs text-foreground-muted">{subtitulo}</p>
+            </div>
+          </div>
+        )
+      )}
+
+      {/* Mensagem fixada */}
+      {fixada && !selecionados && (
+        <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-2">
+          <FaThumbtack aria-hidden="true" className="shrink-0 text-primary-text" />
+          <button type="button" onClick={() => irPara(fixada.id)} className="min-w-0 flex-1 cursor-pointer text-left">
+            <span className="block text-[11px] font-bold text-primary-text">Mensagem fixada</span>
+            <span className="block truncate text-sm text-foreground">{previa(fixada)}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => executarComAviso(() => fixarMensagem(caminho, fixada))}
+            aria-label="Desafixar mensagem"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground-muted"
+          >
+            <FaXmark aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Mensagens */}
-      <div
-        ref={listaRef}
-        onScroll={aoRolar}
-        role="log"
-        aria-live="polite"
-        aria-label="Mensagens"
-        className="flex-1 overflow-y-auto px-4 py-4"
-      >
+      <div ref={listaRef} onScroll={aoRolar} role="log" aria-live="polite" aria-label="Mensagens" className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
         {carregando && (
           <div className="space-y-3" aria-busy="true">
             <span className="sr-only">Carregando mensagens...</span>
@@ -262,7 +472,7 @@ export default function Conversa({
           <div className="flex h-full flex-col items-center justify-center text-center">
             <FaComments aria-hidden="true" className="text-4xl text-primary/40" />
             <p className="mt-3 font-bold text-foreground">Nenhuma mensagem ainda</p>
-            <p className="mt-1 text-sm text-foreground-muted">Dê o primeiro passo e combine a ação com o grupo!</p>
+            <p className="mt-1 text-sm text-foreground-muted">Dê o primeiro passo e mande um oi! 👋</p>
           </div>
         )}
 
@@ -272,9 +482,7 @@ export default function Conversa({
             const anterior = mensagens[i - 1];
             const novoDia = !anterior || diaDe(anterior.criadoEm) !== diaDe(m.criadoEm);
             const agrupada =
-              !novoDia &&
-              anterior.autorUid === m.autorUid &&
-              new Date(m.criadoEm) - new Date(anterior.criadoEm) < CINCO_MINUTOS;
+              !novoDia && anterior.autorUid === m.autorUid && new Date(m.criadoEm) - new Date(anterior.criadoEm) < CINCO_MINUTOS;
 
             return (
               <li key={m.id}>
@@ -291,31 +499,18 @@ export default function Conversa({
                   fotoId={fotosMembros[m.autorUid] || m.autorAvatarId}
                   minha={minha}
                   agrupada={agrupada}
+                  uidAtual={usuarioUid}
+                  favorita={favoritas.has(m.id)}
+                  nova={novas.has(m.id)}
+                  destacada={destacada === m.id}
+                  modoSelecao={Boolean(selecionados)}
+                  selecionada={Boolean(selecionados?.has(m.id))}
+                  onAlternarSelecao={() => alternarSelecao(m.id)}
+                  onAbrirMenu={() => setMenuDe(m)}
+                  onReagir={(emoji) => executarComAviso(() => reagirMensagem(caminho, m, emoji))}
+                  onIrParaResposta={irPara}
                   onAbrirImagem={setImagemAberta}
                   onImagemCarregada={() => pertoDoFim.current && rolarParaOFim()}
-                  acoes={
-                    minha && !m.apagada ? (
-                      confirmandoApagar === m.id ? (
-                        <span className="flex shrink-0 flex-col gap-1 text-xs">
-                          <button type="button" onClick={() => apagar(m.id)} className="cursor-pointer font-bold text-danger-text hover:underline">
-                            Apagar
-                          </button>
-                          <button type="button" onClick={() => setConfirmandoApagar(null)} className="cursor-pointer text-foreground-muted hover:underline">
-                            Cancelar
-                          </button>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmandoApagar(m.id)}
-                          aria-label="Apagar mensagem"
-                          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground-muted transition hover:bg-danger-text/10 hover:text-danger-text focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                        >
-                          <FaTrash aria-hidden="true" className="text-xs" />
-                        </button>
-                      )
-                    ) : null
-                  }
                 />
               </li>
             );
@@ -323,15 +518,55 @@ export default function Conversa({
         </ul>
       </div>
 
+      {/* Aviso rápido (copiado, fixada, favoritos...) */}
+      {aviso && (
+        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center">
+          <span className="flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background shadow-lg animate-fadeIn">
+            <FaCheck aria-hidden="true" /> {aviso}
+          </span>
+        </div>
+      )}
+
       {/* Escrever mensagem */}
-      <form onSubmit={enviar} className="border-t border-border bg-card p-3">
+      <form onSubmit={enviar} className="relative border-t border-border bg-card p-3">
+        {emojisAbertos && (
+          <div className="absolute inset-x-3 bottom-full z-30 mb-2">
+            <SeletorEmoji onEscolher={inserirEmoji} />
+          </div>
+        )}
+
         {erroEnvio && (
           <p role="alert" className="mb-2 flex items-center gap-2 text-xs font-semibold text-danger-text">
             <FaTriangleExclamation aria-hidden="true" /> {erroEnvio}
           </p>
         )}
 
-        {(imagem || processandoImagem) && (
+        {/* Respondendo / editando */}
+        {(respondendo || editando) && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border-l-4 border-primary bg-primary/10 px-3 py-2 animate-fadeIn">
+            {editando ? <FaPen aria-hidden="true" className="shrink-0 text-primary-text" /> : <FaReply aria-hidden="true" className="shrink-0 text-primary-text" />}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-primary-text">
+                {editando ? 'Editando mensagem' : `Respondendo a ${respondendo.autorUid === usuarioUid ? 'você' : respondendo.autorNome}`}
+              </p>
+              <p className="truncate text-xs text-foreground-muted">{previa(editando || respondendo)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (editando) limparCampo();
+                setEditando(null);
+                setRespondendo(null);
+              }}
+              aria-label={editando ? 'Cancelar edição' : 'Cancelar resposta'}
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground-muted"
+            >
+              <FaXmark aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {(imagem || processandoImagem) && !editando && (
           <div className="mb-3 flex items-center gap-3">
             {imagem ? (
               <div className="relative">
@@ -367,50 +602,74 @@ export default function Conversa({
               e.target.value = '';
             }}
           />
-          <button
-            type="button"
-            onClick={() => arquivoRef.current?.click()}
-            disabled={processandoImagem || enviando}
-            aria-label="Anexar imagem"
-            title="Anexar imagem"
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-foreground-muted transition hover:bg-primary/10 hover:text-primary-text disabled:opacity-50"
-          >
-            <FaImage aria-hidden="true" />
-          </button>
 
-          <label htmlFor={`mensagem-${idBase}`} className="sr-only">Mensagem</label>
-          <textarea
-            id={`mensagem-${idBase}`}
-            ref={textoRef}
-            rows={1}
-            value={texto}
-            maxLength={CHAT.limiteTexto}
-            placeholder="Escreva uma mensagem..."
-            onChange={(e) => {
-              setTexto(e.target.value);
-              ajustarAltura(e.target);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) enviar(e);
-            }}
-            onPaste={aoColar}
-            className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-foreground-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
+          <div className="flex min-h-11 flex-1 items-end rounded-xl border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
+            <button
+              type="button"
+              onClick={() => setEmojisAbertos((v) => !v)}
+              aria-label="Emojis"
+              aria-expanded={emojisAbertos}
+              className={`flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-lg transition ${emojisAbertos ? 'text-primary-text' : 'text-foreground-muted'}`}
+            >
+              <FaRegFaceSmile aria-hidden="true" />
+            </button>
+
+            <label htmlFor={`mensagem-${idBase}`} className="sr-only">Mensagem</label>
+            <textarea
+              id={`mensagem-${idBase}`}
+              ref={textoRef}
+              rows={1}
+              value={texto}
+              maxLength={CHAT.limiteTexto}
+              placeholder={editando ? 'Edite a mensagem...' : 'Mensagem'}
+              lang="pt-BR"
+              spellCheck
+              autoCorrect="on"
+              autoCapitalize="sentences"
+              onChange={(e) => {
+                setTexto(e.target.value);
+                ajustarAltura(e.target);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) enviar(e);
+                if (e.key === 'Escape') {
+                  setRespondendo(null);
+                  if (editando) {
+                    setEditando(null);
+                    limparCampo();
+                  }
+                }
+              }}
+              onPaste={aoColar}
+              className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-2.5 pr-2 text-[15px] text-foreground placeholder:text-foreground-muted/70 focus:outline-none"
+            />
+
+            {!editando && (
+              <button
+                type="button"
+                onClick={() => arquivoRef.current?.click()}
+                disabled={processandoImagem || enviando}
+                aria-label="Anexar imagem"
+                className="flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-foreground-muted transition disabled:opacity-50"
+              >
+                <FaImage aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
           <button
             type="submit"
-            disabled={enviando || processandoImagem || (!texto.trim() && !imagem)}
-            aria-label="Enviar mensagem"
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary-dark text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-950"
+            disabled={enviando || processandoImagem || (!editando && !texto.trim() && !imagem)}
+            aria-label={editando ? 'Salvar edição' : 'Enviar mensagem'}
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white shadow-sm transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-950"
           >
-            <FaPaperPlane aria-hidden="true" />
+            {editando ? <FaCheck aria-hidden="true" /> : <FaPaperPlane aria-hidden="true" />}
           </button>
         </div>
 
-        <p className="mt-1.5 flex justify-between gap-3 text-[11px] text-foreground-muted">
-          <span className="hidden sm:inline">Enter envia · Shift+Enter quebra linha · cole ou arraste imagens</span>
-          <span className="ml-auto">{texto.length}/{CHAT.limiteTexto}</span>
-        </p>
+        {texto.length > CHAT.limiteTexto * 0.8 && (
+          <p className="mt-1 text-right text-[11px] text-foreground-muted">{texto.length}/{CHAT.limiteTexto}</p>
+        )}
       </form>
 
       {/* Aviso ao arrastar uma imagem sobre o chat */}
@@ -419,6 +678,27 @@ export default function Conversa({
           <FaImage aria-hidden="true" className="mr-2" /> Solte a imagem para anexar
         </div>
       )}
+
+      {/* Menu da mensagem */}
+      {menuMensagem && (
+        <MenuMensagem
+          mensagem={menuMensagem}
+          minha={menuMensagem.autorUid === usuarioUid}
+          minhaReacao={menuMensagem.reacoes?.[usuarioUid]}
+          favorita={favoritas.has(menuMensagem.id)}
+          onReagir={(emoji) => executarComAviso(() => reagirMensagem(caminho, menuMensagem, emoji))}
+          acoes={acoesDoMenu(menuMensagem)}
+          onFechar={() => setMenuDe(null)}
+        />
+      )}
+
+      <InfoMensagem mensagem={infoDe && mensagens.find((m) => m.id === infoDe.id)} onFechar={() => setInfoDe(null)} />
+      <EncaminharMensagem
+        mensagem={encaminharDe}
+        caminhoAtual={caminho}
+        onFechar={() => setEncaminharDe(null)}
+        onEncaminhada={(destino) => mostrarAviso(`Encaminhada para ${destino}`)}
+      />
 
       {/* Imagem ampliada (em portal para ficar acima de qualquer cabeçalho ou barra) */}
       {imagemAberta &&
