@@ -27,6 +27,8 @@ import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
 import { useEhAdmin } from '../lib/moderacao';
 import { classeItem, saldoLoja } from '../lib/loja';
+import { ehVerificado, xpDoMes } from '../lib/ligas';
+import { SeloLiga, SeloVerificado } from '../components/Selos';
 import { RINGS, getRing } from '../lib/rings';
 import { XP, nivelDe } from '../lib/gamificacao';
 import GradeConquistas, { listarConquistas } from '../components/GradeConquistas';
@@ -279,8 +281,11 @@ export default function Perfil() {
             <div className="flex flex-col items-center gap-4 text-center md:flex-row md:items-end md:text-left">
               <Avatar nome={perfil.nome} anel={perfil.anel} fotoId={perfil.avatarId} tamanho="lg" className="ring-4 ring-card" moldura={perfil.molduraEquipada} status={naoPerturbe ? 'ocupado' : 'online'} />
               <div>
-                <h1 className={`text-3xl font-black tracking-tight ${classeItem(perfil.corNomeEquipada) || 'text-foreground'}`}>{perfil.nome}</h1>
+                <h1 className={`text-3xl font-black tracking-tight ${classeItem(perfil.corNomeEquipada) || 'text-foreground'}`}>{perfil.nome}
+                  {ehVerificado(perfil) && <SeloVerificado className="ml-2 align-[-0.1em] text-2xl" />}
+                </h1>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-foreground-muted md:justify-start">
+                  <Link to="/ranking" className="no-underline"><SeloLiga xpMes={xpDoMes(perfil)} /></Link>
                   {perfil.cidade && (
                     <span className="flex items-center gap-1.5"><FaLocationDot aria-hidden="true" className="text-primary-text" /> {perfil.cidade}</span>
                   )}

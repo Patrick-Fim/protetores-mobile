@@ -31,6 +31,8 @@ import { ouvirPostsDoAutor } from '../lib/feed';
 import { getRing } from '../lib/rings';
 import { nivelDe } from '../lib/gamificacao';
 import { classeItem } from '../lib/loja';
+import { ehVerificado } from '../lib/ligas';
+import { SeloLiga, SeloVerificado } from '../components/Selos';
 import { diasDesde } from '../lib/datas';
 import { missaoConcluida } from '../lib/missoes';
 import { linkPerfil } from '../lib/perfis';
@@ -246,7 +248,9 @@ export default function Protetor() {
           <div className="mt-3">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className={`text-2xl font-black tracking-tight ${classeItem(perfil.corNome) || 'text-foreground'}`}>{perfil.nome}</h1>
+              {ehVerificado(perfil) && <SeloVerificado className="text-xl" />}
               {perfil.sequenciaAtual > 0 && <Foguinho dias={perfil.sequenciaAtual} anel={perfil.anel} />}
+              <SeloLiga xpMes={perfil.xpMes} />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
               <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold text-white dark:text-slate-950 ${ring.bg}`}>

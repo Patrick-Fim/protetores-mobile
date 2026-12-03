@@ -23,6 +23,7 @@ import { enviarImagem, apagarImagem, ganharXp, enviarMensagem } from './servicos
 import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
 import { notificar } from './notificacoes';
+import { ehVerificado } from './ligas';
 
 export const FEED = {
   limiteTexto: 500,
@@ -42,6 +43,7 @@ const autorDe = (usuario, perfil) => ({
   autorAvatarId: perfil?.avatarId || null,
   autorMoldura: perfil?.molduraEquipada || null,
   autorCorNome: perfil?.corNomeEquipada || null,
+  autorVerificado: ehVerificado(perfil),
 });
 
 const comDados = (snap) => ({

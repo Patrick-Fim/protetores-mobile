@@ -1,5 +1,5 @@
 // Regras de perfil compartilhadas pelas telas e pelos serviços de dados.
-import { sequenciaAtual } from './datas';
+import { sequenciaAtual, chaveMes } from './datas';
 
 // Perfil inicial de quem acabou de criar a conta (sem e-mail: o perfil é público).
 export function perfilNovo(usuario = {}, nomeInformado = '') {
@@ -52,6 +52,7 @@ export function perfilPublico(uid, dados = {}) {
     moldura: seguro.molduraEquipada || null,
     corNome: seguro.corNomeEquipada || null,
     bannerLoja: seguro.bannerEquipado || null,
+    xpMes: seguro.xpPorPeriodo?.[chaveMes()] || 0,
   };
 }
 

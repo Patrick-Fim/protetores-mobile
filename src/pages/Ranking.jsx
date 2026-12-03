@@ -13,6 +13,8 @@ import { useAuth } from '../context/AuthContext';
 import { nivelDe } from '../lib/gamificacao';
 import { getRing } from '../lib/rings';
 import { ranking as buscarRanking, rankingElementos, PERIODOS_RANKING } from '../lib/servicos';
+import { LIGAS, diasParaVirarMes, ehVerificado, ligaDe, xpDoMes } from '../lib/ligas';
+import { SeloLiga, SeloVerificado } from '../components/Selos';
 
 const PODIO = [
   { cor: 'from-amber-300 to-amber-500 text-amber-950', altura: 'sm:pt-0', Icon: FaCrown },
@@ -28,9 +30,54 @@ const DESCRICAO_PERIODO = {
 
 const formatar = (n) => new Intl.NumberFormat('pt-BR').format(n || 0);
 
+// Cartão da temporada: liga do mês, quanto falta para subir e quando recomeça.
+function CartaoLiga({ perfil }) {
+  const xpMes = xpDoMes(perfil);
+  const liga = ligaDe(xpMes);
+  const Icon = liga.Icon;
+  const dias = diasParaVirarMes();
+  return (
+    <section aria-label="Sua liga do mês" className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex items-center gap-4 p-5">
+        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br text-2xl text-white shadow-md ${liga.gradiente}`}>
+          <Icon aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-foreground-muted">Liga do mês</p>
+          <p className="font-display text-xl font-black text-foreground">Liga {liga.nome}</p>
+          <p className="text-sm text-foreground-muted">
+            {formatar(xpMes)} XP neste mês · recomeça em {dias} {dias === 1 ? 'dia' : 'dias'}
+          </p>
+        </div>
+      </div>
+      <div className="border-t border-border px-5 py-3">
+        {liga.proxima ? (
+          <>
+            <div className="h-2 overflow-hidden rounded-full bg-foreground/10" aria-hidden="true">
+              <div className={`h-full rounded-full bg-linear-to-r ${liga.proxima.gradiente}`} style={{ width: `${Math.round(liga.progresso * 100)}%` }} />
+            </div>
+            <p className="mt-1.5 text-xs text-foreground-muted">
+              Faltam <strong className="text-foreground">{liga.faltam} XP</strong> para a Liga {liga.proxima.nome}.
+            </p>
+          </>
+        ) : (
+          <p className="text-xs font-semibold text-foreground">Você está na liga mais alta! Mantenha o ritmo até o fim do mês.</p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {LIGAS.map((l) => (
+            <span key={l.id} className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${l.id === liga.id ? l.cor : 'bg-foreground/5 text-foreground-muted'}`}>
+              {l.nome} {l.min}+
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Ranking() {
   const contentRef = useRef(null);
-  const { usuario } = useAuth();
+  const { usuario, perfil } = useAuth();
   const [periodo, setPeriodo] = useState('semanal');
   const [ranking, setRanking] = useState([]);
   const [times, setTimes] = useState([]);
@@ -72,6 +119,8 @@ export default function Ranking() {
           />
 
           <div className="mx-auto max-w-4xl space-y-5 px-4 py-5">
+            {perfil && <CartaoLiga perfil={perfil} />}
+
             <div className="space-y-2">
               <div className="inline-flex rounded-xl border border-border bg-card p-1" role="group" aria-label="Período do ranking">
                 {PERIODOS_RANKING.map((p) => (
@@ -199,8 +248,10 @@ export default function Ranking() {
                         <LinkPerfil uid={p.uid} className="flex min-w-0 flex-1 items-center gap-4">
                         <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} moldura={p.moldura} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-bold text-foreground">
-                            {p.nome}
+                          <p className="flex items-center gap-1.5 truncate font-bold text-foreground">
+                            <span className="truncate">{p.nome}</span>
+                            {ehVerificado(p) && <SeloVerificado className="text-sm" />}
+                            <SeloLiga xpMes={p.xpMes} compacto />
                             {ehVoce && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary-text">você</span>}
                           </p>
                           <p className="text-xs text-foreground-muted">

@@ -7,6 +7,7 @@ import LinkPerfil from './LinkPerfil';
 import TextoComTags from './TextoComTags';
 import Enquete from './Enquete';
 import Denunciar from './Denunciar';
+import { SeloVerificado } from './Selos';
 import { ocultoPorDenuncias, removerConteudo, useEhAdmin } from '../lib/moderacao';
 import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
@@ -138,6 +139,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-1.5 text-sm">
           <LinkPerfil uid={post.autorUid} className={`truncate font-bold hover:underline ${classeItem(post.autorCorNome) || 'text-foreground'}`}>{post.autorNome}</LinkPerfil>
+          {post.autorVerificado && <SeloVerificado className="-ml-0.5 text-[13px]" />}
           <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold text-white dark:text-slate-950 ${ring.bg}`}>
             {ring.label}
           </span>
