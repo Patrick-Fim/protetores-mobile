@@ -22,13 +22,15 @@ export const TIPOS_NOTIFICACAO = {
   aceito: 'aceitou seu pedido de amizade',
   voto: 'votou na sua enquete',
   story: 'viu seu story',
+  pedidoMissao: 'pediu para entrar na sua missão',
+  missaoAprovada: 'aprovou sua entrada na missão',
 };
 
 const caixa = (uid) => collection(db, 'notificacoes', uid, 'itens');
 
 // Envia um aviso para outra pessoa. Nunca quebra a ação principal se falhar.
 // idFixo evita repetir (ex.: curtir, descurtir e curtir de novo gera um aviso só).
-export async function notificar(paraUid, tipo, { postId = null, texto = '', idFixo = null } = {}) {
+export async function notificar(paraUid, tipo, { postId = null, missaoId = null, texto = '', idFixo = null } = {}) {
   const eu = auth.currentUser;
   if (!eu || !paraUid || paraUid === eu.uid || !TIPOS_NOTIFICACAO[tipo]) return;
   const ref = idFixo ? doc(caixa(paraUid), idFixo) : doc(caixa(paraUid));
@@ -37,6 +39,7 @@ export async function notificar(paraUid, tipo, { postId = null, texto = '', idFi
       tipo,
       deUid: eu.uid,
       postId,
+      ...(missaoId ? { missaoId } : {}),
       texto: String(texto || '').slice(0, 120),
       lida: false,
       criadoEm: new Date().toISOString(),
@@ -73,6 +76,7 @@ export async function limparNotificacoes(uid, itens) {
 
 // Para onde o toque na notificação leva.
 export function destinoNotificacao(n) {
+  if (n.missaoId) return `/missao?id=${encodeURIComponent(n.missaoId)}`;
   if (n.postId) return `/post?id=${encodeURIComponent(n.postId)}`;
   if (n.tipo === 'pedido') return '/amigos';
   return `/protetor?uid=${encodeURIComponent(n.deUid)}`;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
-import { FaBell, FaHeart, FaComment, FaUserPlus, FaUserCheck, FaSquarePollVertical, FaEye, FaTrash, FaCheckDouble } from 'react-icons/fa6';
+import { FaBell, FaHeart, FaComment, FaUserPlus, FaUserCheck, FaSquarePollVertical, FaEye, FaTrash, FaCheckDouble, FaDoorOpen, FaHandshake } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +24,8 @@ const ICONES = {
   aceito: { Icon: FaUserCheck, cor: 'bg-green-600' },
   voto: { Icon: FaSquarePollVertical, cor: 'bg-amber-500' },
   story: { Icon: FaEye, cor: 'bg-purple-500' },
+  pedidoMissao: { Icon: FaDoorOpen, cor: 'bg-primary-dark' },
+  missaoAprovada: { Icon: FaHandshake, cor: 'bg-green-600' },
 };
 
 export default function Notificacoes() {

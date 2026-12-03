@@ -4,6 +4,8 @@
 // A segurança fica nas regras do Firestore (firestore.rules).
 import {
     addDoc,
+    arrayRemove,
+    arrayUnion,
     collection,
     deleteDoc,
     doc,
@@ -24,7 +26,7 @@ import {
   import { XP } from './gamificacao';
   import { hoje, diaAnterior, chaveSemana, chaveMes } from './datas';
   import { perfilNovo, perfilProprio, perfilPublico } from './perfis';
-  import { validarCamposMissao, aceitaProtetores, CHAT, ANEIS_IDS } from './missoes';
+  import { validarCamposMissao, aceitaProtetores, CHAT, ANEIS_IDS, acessoDe, situacaoEntrada } from './missoes';
   import { RINGS } from './rings';
   import { FORMATOS_IMAGEM, FORMATO_DATA_URL } from './imagens';
   import { notificar } from './notificacoes';
@@ -46,7 +48,13 @@ import {
   }
   
   // Padroniza listas que podem faltar em missões antigas.
-  const missaoComListas = (m) => ({ ...m, participantIds: m.participantIds || [], concluidoPor: m.concluidoPor || [] });
+  const missaoComListas = (m) => ({
+    ...m,
+    participantIds: m.participantIds || [],
+    concluidoPor: m.concluidoPor || [],
+    pedidos: m.pedidos || [],
+    aprovados: m.aprovados || [],
+  });
   
   // Cache em memória dos perfis públicos (atualizado sempre que o usuário altera seu perfil).
   const cachePerfis = new Map();
@@ -297,7 +305,11 @@ import {
     if (!missao) throw new Error('Missão ambiental não encontrada.');
   
     const uids = [...new Set([missao.creatorUid, ...(missao.participantIds || [])].filter(Boolean))];
+    // Quem pediu para entrar (só o líder vê a lista na tela).
+    const uidsPedidos = (missao.pedidos || []).filter((uid) => !uids.includes(uid));
     const perfis = await Promise.all(uids.map((uid) => getDoc(refUsuario(uid))));
+    const perfisPedidos = await Promise.all(uidsPedidos.map((uid) => getDoc(refUsuario(uid))));
+    const pendentes = perfisPedidos.filter((p) => p.exists()).map((p) => perfilPublico(p.id, p.data()));
     const membros = perfis
       .filter((p) => p.exists())
       .map((p) => {
@@ -305,7 +317,7 @@ import {
         return { ...perfilPublico(p.id, p.data()), papel: p.id === missao.creatorUid ? 'criador' : 'participante' };
       });
   
-    return { missao: missaoComListas(missao), membros };
+    return { missao: missaoComListas(missao), membros, pendentes };
   }
   
   // POST - registra uma denúncia (vira missão). Quem cria ganha XP.
@@ -327,6 +339,7 @@ import {
       title: formulario.title.trim(),
       description: formulario.description.trim(),
       ring: formulario.ring,
+      acesso: acessoDe(formulario),
       location: formulario.location.trim(),
       reporterName,
       prazo,
@@ -337,6 +350,8 @@ import {
       participants: 0,
       participantIds: [],
       concluidoPor: [],
+      pedidos: [],
+      aprovados: [],
       createdAt: new Date().toISOString(),
     });
   
@@ -367,6 +382,7 @@ import {
       title: campos.title.trim(),
       description: campos.description.trim(),
       ring: campos.ring,
+      acesso: acessoDe(campos),
       location: campos.location.trim(),
       prazo,
       capaId,
@@ -438,6 +454,9 @@ import {
       if (acao === 'engajar') {
         if (missao.participantIds.includes(uid)) throw new Error('Você já está engajado nesta missão.');
         if (!aceitaProtetores(missao)) throw new Error('Esta missão não aceita mais novos protetores.');
+        const situacao = situacaoEntrada(missao, uid, perfil.anel);
+        if (situacao === 'outroAnel') throw new Error('Esta missão é só para protetores do anel dela.');
+        if (situacao === 'pedir' || situacao === 'aguardando') throw new Error('Peça para entrar e espere o líder aprovar.');
         const novosParticipantes = [...missao.participantIds, uid];
         mudancaMissao = { participantIds: novosParticipantes, participants: novosParticipantes.length };
         xpGanho = XP.engajar;
@@ -470,6 +489,39 @@ import {
     return { missao: resultado.missao, perfil: resultado.perfil, xpGanho: resultado.xpGanho };
   }
   
+  // ---------- Missões com aprovação ----------
+  // O protetor pede para entrar (ou desiste do pedido). Só mexe no próprio uid em "pedidos".
+  export async function pedirEntrada(id, missao, querEntrar = true) {
+    const usuario = usuarioAtual();
+    await updateDoc(doc(db, 'missoes', id), {
+      pedidos: querEntrar ? arrayUnion(usuario.uid) : arrayRemove(usuario.uid),
+    });
+    if (querEntrar) {
+      notificar(missao.creatorUid, 'pedidoMissao', {
+        missaoId: id,
+        texto: missao.title,
+        idFixo: `pedidoMissao_${id}_${usuario.uid}`,
+      });
+    }
+  }
+
+  // O líder aceita (o protetor fica liberado para entrar) ou recusa o pedido.
+  export async function responderPedido(id, missao, uidPedido, aceitar) {
+    const usuario = usuarioAtual();
+    if (missao.creatorUid !== usuario.uid) throw new Error('Só o líder da missão responde os pedidos.');
+    await updateDoc(doc(db, 'missoes', id), {
+      pedidos: arrayRemove(uidPedido),
+      ...(aceitar ? { aprovados: arrayUnion(uidPedido) } : {}),
+    });
+    if (aceitar) {
+      notificar(uidPedido, 'missaoAprovada', {
+        missaoId: id,
+        texto: missao.title,
+        idFixo: `missaoAprovada_${id}_${uidPedido}`,
+      });
+    }
+  }
+
   // ============================ Chat ============================
   
   // Envia uma mensagem (texto e/ou imagem) em qualquer conversa.

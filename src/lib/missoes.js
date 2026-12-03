@@ -23,6 +23,28 @@ export function totalProtetores(missao) {
   return participantes + (missao.creatorUid ? 1 : 0);
 }
 
+// ---------- Quem pode entrar ----------
+// aberta: qualquer protetor; anel: só quem é do anel da missão; aprovacao: pede e o líder aprova.
+export const ACESSOS = [
+  { id: 'aberta', label: 'Aberta', descricao: 'Qualquer protetor pode entrar.' },
+  { id: 'anel', label: 'Só do anel', descricao: 'Só entra quem é do mesmo anel da missão.' },
+  { id: 'aprovacao', label: 'Com aprovação', descricao: 'O protetor pede para entrar e o líder aprova.' },
+];
+
+export const acessoDe = (missao) => (missao?.acesso === 'anel' || missao?.acesso === 'aprovacao' ? missao.acesso : 'aberta');
+
+// Situação de quem ainda não está na missão:
+// livre (pode entrar) | outroAnel (missão só do anel) | pedir | aguardando (já pediu) | aprovado
+export function situacaoEntrada(missao, uid, anelUsuario) {
+  const acesso = acessoDe(missao);
+  if (acesso === 'anel') return anelUsuario === missao.ring ? 'livre' : 'outroAnel';
+  if (acesso === 'aprovacao') {
+    if ((missao.aprovados || []).includes(uid)) return 'aprovado';
+    return (missao.pedidos || []).includes(uid) ? 'aguardando' : 'pedir';
+  }
+  return 'livre';
+}
+
 // Limites do chat da missão.
 export const CHAT = {
   limiteTexto: 1000,

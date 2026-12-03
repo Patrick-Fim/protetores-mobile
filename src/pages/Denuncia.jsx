@@ -11,6 +11,7 @@ import { RINGS, getRing } from '../lib/rings';
 import Campo, { classeCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
 import { criarMissao } from '../lib/servicos';
+import { SeletorAcesso } from '../components/AcessoMissao';
 import { ehErroDeConexao, guardarDenuncia, useFila } from '../lib/offline';
 import { hoje } from '../lib/datas';
 import { validarCampoDenuncia, validarDenuncia } from '../validators/denuncia';
@@ -30,6 +31,7 @@ const ESTADO_INICIAL = {
   reporterEmail: '',
   title: '',
   ring: 'terra',
+  acesso: 'aberta',
   location: '',
   description: '',
   prazo: '',
@@ -309,6 +311,8 @@ export default function Denuncia() {
                       </div>
                       <p className="mt-2 text-xs text-foreground-muted">{getRing(formData.ring).hint}</p>
                     </fieldset>
+
+                    <SeletorAcesso valor={formData.acesso} onChange={(acesso) => setFormData((prev) => ({ ...prev, acesso }))} />
 
                     <div className="grid gap-5 sm:grid-cols-2">
                       <Campo id="location" label="Cidade e Estado (UF)" error={errors.location}>

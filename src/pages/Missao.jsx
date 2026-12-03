@@ -18,12 +18,17 @@ import {
   FaPenToSquare,
   FaCalendarXmark,
   FaFlagCheckered as FaBandeira,
+  FaLock,
+  FaDoorOpen,
+  FaHourglassHalf,
+  FaCheck,
 } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { RINGS, getRing, STATUS_STYLES } from '../lib/rings';
 import { XP, nivelDe } from '../lib/gamificacao';
-import { ehMembro, totalProtetores, validarCamposMissao, aceitaProtetores, missaoConcluida } from '../lib/missoes';
-import { obterMissao, editarMissao, excluirMissao, acaoMissao, encerrarMissao } from '../lib/servicos';
+import { ehMembro, totalProtetores, validarCamposMissao, aceitaProtetores, missaoConcluida, acessoDe, situacaoEntrada } from '../lib/missoes';
+import { obterMissao, editarMissao, excluirMissao, acaoMissao, encerrarMissao, pedirEntrada, responderPedido } from '../lib/servicos';
+import { SeletorAcesso, SeloAcesso } from '../components/AcessoMissao';
 import AppHeader from '../components/AppHeader';
 import BotaoAmizade from '../components/BotaoAmizade';
 import ImagemSalva from '../components/ImagemSalva';
@@ -42,6 +47,7 @@ function FormEditarMissao({ missao, onSalvar, onCancelar }) {
   const [dados, setDados] = useState({
     title: missao.title || '',
     ring: missao.ring || 'terra',
+    acesso: acessoDe(missao),
     location: missao.location || '',
     prazo: missao.prazo || '',
     description: missao.description || '',
@@ -114,6 +120,8 @@ function FormEditarMissao({ missao, onSalvar, onCancelar }) {
           })}
         </div>
       </fieldset>
+
+      <SeletorAcesso nome="editar-acesso" valor={dados.acesso} onChange={(acesso) => setDados((anterior) => ({ ...anterior, acesso }))} />
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo id="editar-local" label="Cidade e Estado (UF)" error={erros.location}>
@@ -196,6 +204,33 @@ export default function Missao() {
     }
   };
 
+  // Pedir para entrar / desistir do pedido (missões com aprovação).
+  const alternarPedido = async (querEntrar) => {
+    try {
+      setSalvando(true);
+      await pedirEntrada(id, dados.missao, querEntrar);
+      await carregar();
+      mostrarToast('success', querEntrar ? 'Pedido enviado! Avisamos o líder da missão.' : 'Pedido cancelado.');
+    } catch (err) {
+      mostrarToast('error', err.message);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const responder = async (uidPedido, aceitar) => {
+    try {
+      setSalvando(true);
+      await responderPedido(id, dados.missao, uidPedido, aceitar);
+      await carregar();
+      mostrarToast('success', aceitar ? 'Pedido aceito! O protetor já pode entrar.' : 'Pedido recusado.');
+    } catch (err) {
+      mostrarToast('error', err.message);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
   const encerrar = async () => {
     try {
       setSalvando(true);
@@ -246,7 +281,7 @@ export default function Missao() {
       );
     }
 
-    const { missao, membros } = dados;
+    const { missao, membros, pendentes = [] } = dados;
     const ring = getRing(missao.ring);
     const RingIcon = ring.Icon;
     const statusClass = STATUS_STYLES[missao.status] || STATUS_STYLES.Ativa;
@@ -255,6 +290,7 @@ export default function Missao() {
     const concluiu = (missao.concluidoPor || []).includes(usuario?.uid);
     const encerrada = !aceitaProtetores(missao);
     const concluidaPeloLider = missaoConcluida(missao);
+    const situacao = situacaoEntrada(missao, usuario?.uid, perfil?.anel);
     const fotosMembros = Object.fromEntries(membros.map((m) => [m.uid, m.avatarId]));
 
     const salvarEdicao = async ({ capa, ...campos }) => {
@@ -280,11 +316,33 @@ export default function Missao() {
           <FaCalendarXmark aria-hidden="true" /> {concluidaPeloLider ? 'Missão encerrada pelo líder' : 'Prazo encerrado'}: não aceita novos protetores
         </span>
       );
+    } else if (!membro && situacao === 'outroAnel') {
+      acaoPrincipal = (
+        <span className="inline-flex items-center gap-2 rounded-xl bg-foreground/5 px-4 py-2.5 text-sm font-bold text-foreground-muted">
+          <FaLock aria-hidden="true" /> Só para protetores do anel {ring.label}
+        </span>
+      );
+    } else if (!membro && situacao === 'pedir') {
+      acaoPrincipal = (
+        <Button variant="ecological" disabled={salvando} onClick={() => alternarPedido(true)}>
+          <FaDoorOpen aria-hidden="true" />
+          {salvando ? 'Enviando...' : 'Pedir para entrar'}
+        </Button>
+      );
+    } else if (!membro && situacao === 'aguardando') {
+      acaoPrincipal = (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-xl bg-amber-400/15 px-4 py-2.5 text-sm font-bold text-amber-800 dark:text-amber-300">
+            <FaHourglassHalf aria-hidden="true" /> Pedido enviado, esperando o líder
+          </span>
+          <Button variant="ghost" size="sm" disabled={salvando} onClick={() => alternarPedido(false)}>Cancelar pedido</Button>
+        </span>
+      );
     } else if (!membro) {
       acaoPrincipal = (
         <Button variant="ecological" disabled={salvando} onClick={() => executarAcao('engajar')}>
           <FaHandshake aria-hidden="true" />
-          {salvando ? 'Entrando...' : `Entrar na missão (+${XP.engajar} XP)`}
+          {salvando ? 'Entrando...' : `${situacao === 'aprovado' ? 'Aprovado! ' : ''}Entrar na missão (+${XP.engajar} XP)`}
         </Button>
       );
     } else if (!ehCriador && !concluiu) {
@@ -322,6 +380,7 @@ export default function Missao() {
                 </span>
                 <span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${statusClass}`}>{missao.status}</span>
                 <SeloPrazo prazo={missao.prazo} completo />
+                <SeloAcesso missao={missao} />
               </div>
               {ehCriador && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -391,6 +450,45 @@ export default function Missao() {
           />
 
           <aside className="h-fit rounded-2xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-24">
+            {ehCriador && pendentes.length > 0 && (
+              <div className="mb-6 border-b border-border pb-5">
+                <h2 className="flex items-center justify-between text-base font-bold text-foreground">
+                  Pedidos para entrar
+                  <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-xs text-amber-800 dark:text-amber-300">{pendentes.length}</span>
+                </h2>
+                <ul className="mt-4 space-y-3">
+                  {pendentes.map((p) => (
+                    <li key={p.uid} className="flex items-center gap-3">
+                      <LinkPerfil uid={p.uid} className="flex min-w-0 flex-1 items-center gap-3">
+                        <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold text-foreground">{p.nome}</span>
+                          <span className="block text-xs text-foreground-muted">Nível {nivelDe(p.xp).numero} · {getRing(p.anel).label}</span>
+                        </span>
+                      </LinkPerfil>
+                      <button
+                        type="button"
+                        disabled={salvando}
+                        onClick={() => responder(p.uid, true)}
+                        aria-label={`Aceitar ${p.nome}`}
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-accent-text text-white disabled:opacity-50 dark:text-slate-950"
+                      >
+                        <FaCheck aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={salvando}
+                        onClick={() => responder(p.uid, false)}
+                        aria-label={`Recusar ${p.nome}`}
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-foreground/10 text-foreground disabled:opacity-50"
+                      >
+                        <FaXmark aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <h2 className="flex items-center justify-between text-base font-bold text-foreground">
               Membros
               <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary-text">{membros.length}</span>

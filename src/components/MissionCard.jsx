@@ -4,6 +4,8 @@ import { getRing, STATUS_STYLES } from '../lib/rings';
 import { totalProtetores } from '../lib/missoes';
 import ImagemSalva from './ImagemSalva';
 import SeloPrazo from './SeloPrazo';
+import { SeloAcesso } from './AcessoMissao';
+import { acessoDe } from '../lib/missoes';
 import { FaLocationDot, FaUsers, FaArrowRight, FaCircleCheck, FaHandshake, FaUserPen, FaCircleInfo } from 'react-icons/fa6';
 
 // Selos opcionais mostrando a relação do usuário logado com a missão.
@@ -58,7 +60,7 @@ export default function MissionCard({ mission, onSelectMission, estadoUsuario, d
         {creatorName && <p className="mt-1 text-xs text-foreground-muted">por {creatorName}</p>}
         <p className="mt-2 line-clamp-3 flex-1 text-sm leading-relaxed text-foreground-muted">{description}</p>
 
-        {(selo || prazo) && (
+        {(selo || prazo || acessoDe(mission) !== 'aberta') && (
           <div className="mt-4 flex flex-wrap gap-2">
             {selo && (
               <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${selo.classe}`}>
@@ -67,6 +69,7 @@ export default function MissionCard({ mission, onSelectMission, estadoUsuario, d
               </span>
             )}
             <SeloPrazo prazo={prazo} />
+            <SeloAcesso missao={mission} />
           </div>
         )}
 

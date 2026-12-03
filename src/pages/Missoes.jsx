@@ -10,7 +10,7 @@ import Button from '../components/Button';
 import PageHeader from '../components/PageHeader';
 import { RINGS, getRing } from '../lib/rings';
 import { XP, nivelDe } from '../lib/gamificacao';
-import { totalProtetores, aceitaProtetores, missaoConcluida } from '../lib/missoes';
+import { totalProtetores, aceitaProtetores, missaoConcluida, situacaoEntrada } from '../lib/missoes';
 import SeloPrazo from '../components/SeloPrazo';
 import { useAuth } from '../context/AuthContext';
 import { listarMissoes, excluirMissao, acaoMissao } from '../lib/servicos';
@@ -478,6 +478,14 @@ export default function Missoes() {
                           <span className="inline-flex items-center gap-2 rounded-lg bg-foreground/5 px-3.5 py-2 text-sm font-bold text-foreground-muted">
                             Não aceita novos protetores
                           </span>
+                        ) : ['outroAnel', 'pedir', 'aguardando'].includes(situacaoEntrada(selectedMission, usuario.uid, perfil?.anel)) ? (
+                          // Missão fechada: pedido, aprovação e aviso ficam na página da missão.
+                          <Link
+                            to={`/missao?id=${selectedMission.id}`}
+                            className="inline-flex items-center gap-2 rounded-lg bg-primary-dark px-3.5 py-2 text-sm font-bold text-white hover:brightness-110 dark:text-slate-950"
+                          >
+                            Ver como entrar
+                          </Link>
                         ) : (
                           <Button variant="ecological" size="sm" disabled={acaoEmAndamento} onClick={() => handleAcaoMissao('engajar')}>
                             <FaHandshake aria-hidden="true" />

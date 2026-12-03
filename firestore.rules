@@ -78,13 +78,35 @@ service cloud.firestore {
       allow create: if logado() && request.resource.data.creatorUid == request.auth.uid;
 
       // O dono edita o conteúdo (sem trocar o dono). Outros protetores só podem
-      // mexer na lista de participantes e de quem concluiu (entrar/concluir).
+      // entrar/concluir (respeitando o tipo de acesso) ou pedir para entrar.
       allow update: if logado() && (
         (resource.data.get('creatorUid', '') == request.auth.uid
           && request.resource.data.creatorUid == resource.data.creatorUid)
-        || request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['participantIds', 'participants', 'concluidoPor'])
+        || (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['participantIds', 'participants', 'concluidoPor'])
+            && podeEntrarNaMissao())
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pedidos'])
+            && soMeuPedido())
       );
+
+      // Missão "só do anel": quem entra precisa ser do anel dela.
+      // Missão "com aprovação": quem entra precisa ter sido aprovado pelo líder.
+      function podeEntrarNaMissao() {
+        let acesso = resource.data.get('acesso', 'aberta');
+        let naoMexeuNosParticipantes = !('participantIds' in request.resource.data.diff(resource.data).affectedKeys());
+        return naoMexeuNosParticipantes
+          || acesso == 'aberta'
+          || (acesso == 'anel'
+              && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('anel', '') == resource.data.get('ring', ''))
+          || (acesso == 'aprovacao' && request.auth.uid in resource.data.get('aprovados', []));
+      }
+
+      // Cada protetor só coloca ou tira o próprio pedido.
+      function soMeuPedido() {
+        let antes = resource.data.get('pedidos', []).toSet();
+        let depois = request.resource.data.get('pedidos', []).toSet();
+        return depois.difference(antes).union(antes.difference(depois)).hasOnly([request.auth.uid]);
+      }
 
       // Só o dono exclui.
       allow delete: if logado() && resource.data.get('creatorUid', '') == request.auth.uid;
@@ -183,7 +205,7 @@ service cloud.firestore {
       // Qualquer protetor avisa outro, sempre em nome próprio.
       allow create: if logado() && request.auth.uid != uid
         && request.resource.data.deUid == request.auth.uid
-        && request.resource.data.tipo in ['curtida', 'comentario', 'pedido', 'aceito', 'voto', 'story']
+        && request.resource.data.tipo in ['curtida', 'comentario', 'pedido', 'aceito', 'voto', 'story', 'pedidoMissao', 'missaoAprovada']
         && request.resource.data.lida == false
         && request.resource.data.get('texto', '').size() <= 120;
     }
