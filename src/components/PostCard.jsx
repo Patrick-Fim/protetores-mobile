@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple } from 'react-icons/fa6';
+import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple, FaFlag, FaEyeSlash } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
 import TextoComTags from './TextoComTags';
 import Enquete from './Enquete';
+import Denunciar from './Denunciar';
+import { ocultoPorDenuncias, removerConteudo, useEhAdmin } from '../lib/moderacao';
 import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
 import { tempoRelativo } from '../lib/datas';
@@ -14,11 +16,16 @@ import { useAuth } from '../context/AuthContext';
 
 // Uma publicação do feed, no estilo de rede social: autor, texto, imagem e ações.
 // completo: na tela da publicação o texto não é cortado e o cartão não vira link.
-export default function PostCard({ post, completo = false, onErro, onApagado }) {
+export default function PostCard({ post, completo = false, onErro, onApagado, onAviso }) {
   const navigate = useNavigate();
   const { usuario, setPerfil } = useAuth();
   const cartao = useRef(null);
   const [encaminhando, setEncaminhando] = useState(false);
+  const [denunciando, setDenunciando] = useState(false);
+  const [mostrarOculto, setMostrarOculto] = useState(false);
+  const ehAdmin = useEhAdmin(usuario?.uid);
+  const meu = usuario?.uid === post.autorUid;
+  const oculto = ocultoPorDenuncias(post) && !meu && !ehAdmin && !mostrarOculto;
   const ring = getRing(post.autorAnel);
   const curtiuServidor = usuario ? (post.curtidas || []).includes(usuario.uid) : false;
 
@@ -88,6 +95,12 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
     if (!window.confirm('Apagar esta publicação? Isso não pode ser desfeito.')) return;
     try {
       setApagando(true);
+      if (!meu) {
+        // Moderador removendo a publicação de outra pessoa.
+        await removerConteudo({ tipo: 'post', alvoId: post.id, itens: [] });
+        onApagado?.();
+        return;
+      }
       const perfilAtualizado = await apagarPost(post);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       onApagado?.();
@@ -98,6 +111,18 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
   };
 
   const acao = 'flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-semibold transition active:scale-95';
+
+  if (oculto) {
+    return (
+      <div className="flex items-center gap-3 border-b border-border px-4 py-4 text-sm text-foreground-muted">
+        <FaEyeSlash aria-hidden="true" className="shrink-0 text-lg" />
+        <p className="flex-1">Publicação oculta: recebeu várias denúncias e está em análise.</p>
+        <button type="button" onClick={() => setMostrarOculto(true)} className="shrink-0 cursor-pointer font-bold text-primary-text">
+          Ver mesmo assim
+        </button>
+      </div>
+    );
+  }
 
   return (
     <article
@@ -121,6 +146,12 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
         {post.texto && (
           <p className={`mt-1 whitespace-pre-wrap break-words text-[15px] leading-snug text-foreground ${completo ? '' : 'line-clamp-[10]'}`}>
             <TextoComTags texto={post.texto} />
+          </p>
+        )}
+
+        {ocultoPorDenuncias(post) && (meu || ehAdmin) && (
+          <p className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-red-500/10 px-2 py-1 text-xs font-semibold text-red-700 dark:text-red-300">
+            <FaEyeSlash aria-hidden="true" /> Oculta para os outros por denúncias, aguardando a moderação.
           </p>
         )}
 
@@ -169,7 +200,21 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
             <FaShareNodes aria-hidden="true" />
           </button>
 
-          {usuario?.uid === post.autorUid && (
+          {usuario && !meu && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDenunciando(true);
+              }}
+              aria-label="Denunciar publicação"
+              className={`${acao} ml-auto hover:text-red-600`}
+            >
+              <FaFlag aria-hidden="true" />
+            </button>
+          )}
+
+          {(meu || ehAdmin) && (
             <button
               type="button"
               onClick={apagar}
@@ -182,6 +227,17 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
           )}
         </footer>
       </div>
+
+      {denunciando && (
+        <span onClick={(e) => e.stopPropagation()}>
+          <Denunciar
+            alvo={{ tipo: 'post', id: post.id, autorUid: post.autorUid, resumo: post.texto || '(imagem)' }}
+            onFechar={() => setDenunciando(false)}
+            onEnviada={() => onAviso?.('Denúncia enviada. Obrigado por cuidar da comunidade!')}
+            onErro={onErro}
+          />
+        </span>
+      )}
 
       {encaminhando && (
         <span onClick={(e) => e.stopPropagation()}>

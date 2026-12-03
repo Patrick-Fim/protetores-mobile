@@ -10,6 +10,25 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Moderadores: quem tem documento em admins/{uid} (criado à mão no console do Firebase).
+    function ehAdmin() {
+      return logado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Denunciar: entra só o próprio uid na lista denunciadoPor, uma vez.
+    function soMinhaDenuncia() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['denunciadoPor'])
+        && !(request.auth.uid in resource.data.get('denunciadoPor', []))
+        && request.resource.data.denunciadoPor.size() == resource.data.get('denunciadoPor', []).size() + 1
+        && request.resource.data.denunciadoPor.toSet().difference(resource.data.get('denunciadoPor', []).toSet()) == [request.auth.uid].toSet();
+    }
+    // Moderador: zera as denúncias (conteúdo revisado e mantido).
+    function moderadorLimpaDenuncias() {
+      return ehAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['denunciadoPor'])
+        && request.resource.data.denunciadoPor.size() == 0;
+    }
+
     // ---------- Chat: o que cada um pode alterar numa mensagem ----------
     // Autor: edita/apaga a própria mensagem (sem trocar o autor).
     function autorDaMensagem() {
@@ -175,7 +194,7 @@ service cloud.firestore {
         && request.resource.data.texto.size() <= 120
         && request.resource.data.expiraEm is int
         && request.resource.data.expiraEm <= request.time.toMillis() + 25 * 60 * 60 * 1000;
-      allow delete: if logado() && resource.data.autorUid == request.auth.uid;
+      allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin());
       // Ver um story: só entra o próprio uid, uma vez.
       allow update: if logado()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vistoPor'])
@@ -184,13 +203,30 @@ service cloud.firestore {
         && request.resource.data.vistoPor.size() == resource.data.vistoPor.size() + 1;
     }
 
+    // ---------- Moderação ----------
+    match /admins/{uid} {
+      // Cada um só consegue saber se ele mesmo é moderador. Ninguém grava pelo app.
+      allow read: if logado() && request.auth.uid == uid;
+    }
+
+    match /denunciasConteudo/{denuncia} {
+      allow create: if logado()
+        && request.resource.data.deUid == request.auth.uid
+        && request.resource.data.tipo in ['post', 'comentario', 'usuario']
+        && denuncia == request.resource.data.tipo + '_' + request.resource.data.alvoId + '_' + request.auth.uid
+        && request.resource.data.motivo in ['spam', 'ofensivo', 'improprio', 'falso', 'outro']
+        && request.resource.data.detalhe.size() <= 300
+        && request.resource.data.resumo.size() <= 200;
+      allow read, delete: if ehAdmin();
+    }
+
     // ---------- Imagens (foto de perfil, banner, capa) ----------
     match /imagens/{imagem} {
       allow read: if true;
       allow create: if logado()
         && request.resource.data.donoUid == request.auth.uid
         && request.resource.data.dados.size() < 900000;
-      allow delete: if logado() && resource.data.donoUid == request.auth.uid;
+      allow delete: if logado() && (resource.data.donoUid == request.auth.uid || ehAdmin());
     }
 
     // ---------- Feed da comunidade ----------
@@ -212,8 +248,8 @@ service cloud.firestore {
           && request.resource.data.enquete.votos.size() == 0
         ));
 
-      // Apagar: só o autor.
-      allow delete: if logado() && resource.data.autorUid == request.auth.uid;
+      // Apagar: o autor ou um moderador.
+      allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin());
 
       // Atualizar: curtir/descurtir (só o próprio uid), mudar o contador de comentários em 1
       // ou registrar a própria visualização (cada uid entra uma vez, o autor também).
@@ -243,7 +279,7 @@ service cloud.firestore {
           && !(request.auth.uid in resource.data.get('visualizadoPor', []))
           && request.resource.data.visualizadoPor.size() == resource.data.get('visualizadoPor', []).size() + 1
           && request.resource.data.visualizadoPor.toSet().difference(resource.data.get('visualizadoPor', []).toSet()) == [request.auth.uid].toSet()
-        )
+        ) || soMinhaDenuncia() || moderadorLimpaDenuncias()
       );
 
       match /comentarios/{comentarioId} {
@@ -253,7 +289,8 @@ service cloud.firestore {
           && request.resource.data.texto is string
           && request.resource.data.texto.size() > 0
           && request.resource.data.texto.size() <= 280;
-        allow delete: if logado() && resource.data.autorUid == request.auth.uid;
+        allow update: if logado() && (soMinhaDenuncia() || moderadorLimpaDenuncias());
+        allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin());
       }
     }
   }

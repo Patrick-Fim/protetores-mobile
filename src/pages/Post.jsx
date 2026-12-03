@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonFooter, IonPage } from '@ionic/react';
-import { FaPaperPlane, FaTrash } from 'react-icons/fa6';
+import { FaPaperPlane, FaTrash, FaFlag } from 'react-icons/fa6';
+import Denunciar from '../components/Denunciar';
+import { ocultoPorDenuncias, removerConteudo, useEhAdmin } from '../lib/moderacao';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import CampoRevisado from '../components/RevisaoTexto';
@@ -23,6 +25,9 @@ export default function Post() {
   const [comentarios, setComentarios] = useState([]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [denunciando, setDenunciando] = useState(null);
+  const [revelados, setRevelados] = useState([]);
+  const ehAdmin = useEhAdmin(usuario?.uid);
   const [aviso, mostrarAviso, fecharAviso] = useAviso();
 
   useEffect(() => {
@@ -53,7 +58,8 @@ export default function Post() {
   const apagar = async (comentario) => {
     if (!window.confirm('Apagar este comentário?')) return;
     try {
-      await apagarComentario(id, comentario);
+      if (comentario.autorUid === usuario?.uid) await apagarComentario(id, comentario);
+      else await removerConteudo({ tipo: 'comentario', alvoId: comentario.id, postId: id, itens: [] });
     } catch (erro) {
       mostrarAviso('erro', erro.message);
     }
@@ -85,6 +91,7 @@ export default function Post() {
                 completo
                 onErro={(m) => mostrarAviso('erro', m)}
                 onApagado={() => navigate('/feed', { replace: true })}
+                onAviso={(m) => mostrarAviso('sucesso', m)}
               />
 
               <h2 className="px-4 pb-1 pt-4 text-sm font-bold uppercase tracking-wider text-foreground-muted">
@@ -108,9 +115,25 @@ export default function Post() {
                             <span className={`h-2 w-2 shrink-0 rounded-full ${ring.bg}`} aria-hidden="true" />
                             <span className="shrink-0 text-foreground-muted">· {tempoRelativo(c.criadoEm)}</span>
                           </p>
-                          <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-foreground">{c.texto}</p>
+                          {ocultoPorDenuncias(c) && usuario?.uid !== c.autorUid && !ehAdmin && !revelados.includes(c.id) ? (
+                            <button type="button" onClick={() => setRevelados([...revelados, c.id])} className="mt-0.5 cursor-pointer text-left text-sm italic text-foreground-muted">
+                              Comentário oculto por denúncias. Toque para ver.
+                            </button>
+                          ) : (
+                            <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-foreground">{c.texto}</p>
+                          )}
                         </div>
-                        {usuario?.uid === c.autorUid && (
+                        {usuario && usuario.uid !== c.autorUid && (
+                          <button
+                            type="button"
+                            onClick={() => setDenunciando(c)}
+                            aria-label="Denunciar comentário"
+                            className="h-8 w-8 shrink-0 cursor-pointer rounded-full text-foreground-muted active:bg-foreground/10"
+                          >
+                            <FaFlag aria-hidden="true" className="mx-auto text-xs" />
+                          </button>
+                        )}
+                        {(usuario?.uid === c.autorUid || ehAdmin) && (
                           <button
                             type="button"
                             onClick={() => apagar(c)}
@@ -164,6 +187,15 @@ export default function Post() {
             </div>
           )}
         </IonFooter>
+      )}
+
+      {denunciando && (
+        <Denunciar
+          alvo={{ tipo: 'comentario', id: denunciando.id, postId: id, autorUid: denunciando.autorUid, resumo: denunciando.texto }}
+          onFechar={() => setDenunciando(null)}
+          onEnviada={() => mostrarAviso('sucesso', 'Denúncia enviada. Obrigado!')}
+          onErro={(m) => mostrarAviso('erro', m)}
+        />
       )}
 
       <Aviso aviso={aviso} onFechar={fecharAviso} />

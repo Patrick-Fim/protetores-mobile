@@ -13,6 +13,7 @@ import {
   FaLeaf,
   FaMedal,
   FaCircleCheck,
+  FaFlag,
 } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
@@ -22,6 +23,7 @@ import BotaoAmizade from '../components/BotaoAmizade';
 import PostCard from '../components/PostCard';
 import GradeConquistas, { listarConquistas } from '../components/GradeConquistas';
 import Aviso, { useAviso } from '../components/Aviso';
+import Denunciar from '../components/Denunciar';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
 import { carregarPerfilVisitado, listarMissoes } from '../lib/servicos';
@@ -92,6 +94,7 @@ export default function Protetor() {
   const [posts, setPosts] = useState(null);
   const [aba, setAba] = useState('posts');
   const [fotoAberta, setFotoAberta] = useState(false);
+  const [denunciando, setDenunciando] = useState(false);
   const [aviso, mostrarAviso, fecharAviso] = useAviso();
 
   // O próprio perfil fica na aba Perfil.
@@ -218,7 +221,19 @@ export default function Protetor() {
             </button>
             <div className="pb-1">
               {usuario ? (
-                <BotaoAmizade uid={uid} nome={perfil.nome} />
+                <div className="flex items-center gap-1">
+                  <BotaoAmizade uid={uid} nome={perfil.nome} />
+                  {usuario.uid !== uid && (
+                    <button
+                      type="button"
+                      onClick={() => setDenunciando(true)}
+                      aria-label={`Denunciar perfil de ${perfil.nome}`}
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-foreground-muted hover:bg-foreground/5 hover:text-red-600"
+                    >
+                      <FaFlag aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               ) : (
                 <Link to={`/login?voltar=${encodeURIComponent(linkPerfil(uid))}`} className="rounded-full bg-primary-dark px-4 py-2 text-sm font-bold text-white dark:text-slate-950">
                   Entrar para seguir
@@ -309,7 +324,9 @@ export default function Protetor() {
             ) : posts.length === 0 ? (
               <p className="p-8 text-center text-sm text-foreground-muted">{perfil.nome} ainda não publicou nada.</p>
             ) : (
-              posts.map((post) => <PostCard key={post.id} post={post} onErro={(t) => mostrarAviso('erro', t)} />)
+              posts.map((post) => (
+                <PostCard key={post.id} post={post} onErro={(t) => mostrarAviso('erro', t)} onAviso={(t) => mostrarAviso('sucesso', t)} />
+              ))
             ))}
 
           {aba === 'missoes' && (
@@ -364,6 +381,14 @@ export default function Protetor() {
           <IonRefresherContent />
         </IonRefresher>
         {renderConteudo()}
+        {denunciando && perfil && (
+          <Denunciar
+            alvo={{ tipo: 'usuario', id: uid, autorUid: uid, resumo: `${perfil.nome}${perfil.bio ? ` — ${perfil.bio}` : ''}` }}
+            onFechar={() => setDenunciando(false)}
+            onEnviada={() => mostrarAviso('sucesso', 'Denúncia enviada. A moderação vai analisar o perfil.')}
+            onErro={(m) => mostrarAviso('erro', m)}
+          />
+        )}
         <Aviso aviso={aviso} onFechar={fecharAviso} />
       </IonContent>
     </IonPage>

@@ -276,6 +276,7 @@ export default function Feed() {
                 post={post}
                 onErro={(m) => mostrarAviso('erro', m)}
                 onApagado={() => mostrarAviso('sucesso', 'Publicação apagada.')}
+                onAviso={(m) => mostrarAviso('sucesso', m)}
               />
             ))
           )}

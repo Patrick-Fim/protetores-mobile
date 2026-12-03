@@ -5,6 +5,7 @@ import { IonContent, IonPage } from '@ionic/react';
 import {
   FaPenToSquare,
   FaRightFromBracket,
+  FaShieldHalved,
   FaLocationDot,
   FaCalendarDays,
   FaFlagCheckered,
@@ -23,6 +24,7 @@ import {
 } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
+import { useEhAdmin } from '../lib/moderacao';
 import { RINGS, getRing } from '../lib/rings';
 import { XP, nivelDe } from '../lib/gamificacao';
 import GradeConquistas, { listarConquistas } from '../components/GradeConquistas';
@@ -171,6 +173,7 @@ export default function Perfil() {
   const navigate = useNavigate();
   const { usuario, perfil, setPerfil, carregando, sair } = useAuth();
   const { naoPerturbe, alternarNaoPerturbe } = useAmigos();
+  const ehAdmin = useEhAdmin(usuario?.uid);
   const ativa = useTelaAtiva('/perfil');
   const novo = useParametro('/perfil', 'novo');
   const [missoes, setMissoes] = useState([]);
@@ -302,6 +305,11 @@ export default function Perfil() {
               <Button variant="outline" size="sm" onClick={() => setEditando(true)}>
                 <FaPenToSquare aria-hidden="true" /> Editar perfil
               </Button>
+              {ehAdmin && (
+                <Link to="/moderacao" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-bold text-foreground no-underline">
+                  <FaShieldHalved aria-hidden="true" /> Moderação
+                </Link>
+              )}
               <Button variant="ghost" size="sm" onClick={sair}>
                 <FaRightFromBracket aria-hidden="true" /> Sair
               </Button>
