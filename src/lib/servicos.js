@@ -28,6 +28,14 @@ import {
   import { RINGS } from './rings';
   import { FORMATOS_IMAGEM, FORMATO_DATA_URL } from './imagens';
   import { notificar } from './notificacoes';
+  import { geocodificar } from './geocodificacao';
+
+  // Coordenadas do local da missão para o mapa (no máximo 4 s; sem elas, o mapa tenta depois).
+  async function coordenadasDoLocal(local) {
+    const limite = new Promise((resolver) => setTimeout(() => resolver(null), 4000));
+    const coords = await Promise.race([geocodificar(local).catch(() => null), limite]);
+    return coords ? { lat: coords.lat, lng: coords.lng } : { lat: null, lng: null };
+  }
   
   const refUsuario = (uid) => doc(db, 'usuarios', uid);
   
@@ -310,8 +318,12 @@ import {
     const reporterName = String(formulario.reporterName || perfil?.nome || usuario.displayName || 'Protetor').trim();
     const reporterEmail = String(formulario.reporterEmail || usuario.email || '').trim();
   
-    const capaId = await salvarImagemSeNova(capa, null, 'capa');
+    const [capaId, coords] = await Promise.all([
+      salvarImagemSeNova(capa, null, 'capa'),
+      coordenadasDoLocal(formulario.location.trim()),
+    ]);
     const missao = await rest.criar('missoes', {
+      ...coords,
       title: formulario.title.trim(),
       description: formulario.description.trim(),
       ring: formulario.ring,
@@ -348,7 +360,10 @@ import {
     if (Object.keys(erros).length) throw new Error(Object.values(erros)[0]);
   
     const capaId = await salvarImagemSeNova(campos.capa, missaoAtual.capaId, 'capa');
+    const localMudou = campos.location.trim() !== (missaoAtual.location || '').trim();
+    const coords = localMudou ? await coordenadasDoLocal(campos.location.trim()) : {};
     const missao = await rest.atualizar('missoes', id, {
+      ...coords,
       title: campos.title.trim(),
       description: campos.description.trim(),
       ring: campos.ring,

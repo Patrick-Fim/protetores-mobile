@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
@@ -31,6 +31,10 @@ import {
   FaArrowRight,
 } from 'react-icons/fa6';
 import { useParametro } from '../lib/rotas';
+import { FaList, FaMapLocationDot } from 'react-icons/fa6';
+
+// O mapa (Leaflet) só é baixado quando a pessoa abre a visão de mapa.
+const MapaMissoes = lazy(() => import('../components/MapaMissoes'));
 
 const FILTROS = [{ id: 'todos', label: 'Todos os Anéis' }, ...RINGS];
 
@@ -47,6 +51,7 @@ export default function Missoes() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRing, setSelectedRing] = useState('todos');
   const [aba, setAba] = useState('ativas');
+  const [visao, setVisao] = useState('lista');
 
   const [selectedMission, setSelectedMission] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -140,6 +145,12 @@ export default function Missoes() {
     return null;
   };
 
+  const abrirMissao = useCallback((m) => {
+    setSelectedMission(m);
+    setConfirmingDelete(false);
+    setIsModalOpen(true);
+  }, []);
+
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setConfirmingDelete(false);
@@ -185,6 +196,7 @@ export default function Missoes() {
           />
 
           <div className="mx-auto max-w-6xl space-y-5 px-4 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-xl border border-border bg-card p-1" role="group" aria-label="Situação das missões">
               {[
                 { id: 'ativas', rotulo: 'Ativas', total: missoes.filter((m) => !missaoConcluida(m)).length },
@@ -203,6 +215,26 @@ export default function Missoes() {
                   <span className="rounded-full bg-foreground/10 px-2 text-xs">{item.total}</span>
                 </button>
               ))}
+            </div>
+
+            <div className="inline-flex rounded-xl border border-border bg-card p-1" role="group" aria-label="Ver missões em lista ou no mapa">
+              {[
+                { id: 'lista', rotulo: 'Lista', Icon: FaList },
+                { id: 'mapa', rotulo: 'Mapa', Icon: FaMapLocationDot },
+              ].map(({ id, rotulo, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setVisao(id)}
+                  aria-pressed={visao === id}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition ${
+                    visao === id ? 'bg-primary-dark text-white shadow-sm dark:text-slate-950' : 'text-foreground-muted hover:text-foreground'
+                  }`}
+                >
+                  <Icon aria-hidden="true" /> {rotulo}
+                </button>
+              ))}
+            </div>
             </div>
 
             <section aria-label="Filtros de ocorrências" className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
@@ -279,7 +311,13 @@ export default function Missoes() {
               </div>
             )}
 
-            {!loading && !error && (
+            {!loading && !error && visao === 'mapa' && (
+              <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-2xl bg-foreground/10" />}>
+                <MapaMissoes missoes={missoesFiltradas} onSelecionar={abrirMissao} />
+              </Suspense>
+            )}
+
+            {!loading && !error && visao === 'lista' && (
               missoesFiltradas.length > 0 ? (
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {missoesFiltradas.map((mission) => (

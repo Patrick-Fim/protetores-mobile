@@ -371,3 +371,18 @@ ion-toast.balao-notificacao {
   to { width: 100%; }
 }
 .progresso-story { animation: progressoStory linear forwards; }
+
+/* Alfinetes do mapa das missões: gota na cor do anel. */
+.alfinete-missao { background: none; border: none; }
+.alfinete-missao span {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 2px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 3px solid #fff;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.35);
+}
+.leaflet-container { font-family: inherit; }
+.dark .leaflet-tile-pane { filter: brightness(0.75) contrast(1.1) saturate(0.85); }
