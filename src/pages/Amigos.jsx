@@ -22,6 +22,7 @@ import LinkPerfil from '../components/LinkPerfil';
 import Button from '../components/Button';
 import BotaoAmizade from '../components/BotaoAmizade';
 import CampoBusca from '../components/CampoBusca';
+import { useTelaAtiva } from '../lib/rotas';
 
 const ABAS = [
   { id: 'amigos', rotulo: 'Meus amigos', Icon: FaUserGroup },
@@ -61,6 +62,7 @@ function ListaVazia({ Icon, titulo, texto }) {
 export default function Amigos() {
   const contentRef = useRef(null);
   const navigate = useNavigate();
+  const ativa = useTelaAtiva('/amigos');
   const { usuario, carregando } = useAuth();
   const { amigos, recebidos, enviados, aceitar, remover, abrirConversa } = useAmigos();
   const [aba, setAba] = useState('amigos');
@@ -69,8 +71,8 @@ export default function Amigos() {
   const [buscando, setBuscando] = useState(false);
 
   useEffect(() => {
-    if (!carregando && !usuario) navigate('/login?voltar=/amigos', { replace: true });
-  }, [carregando, usuario, navigate]);
+    if (ativa && !carregando && !usuario) navigate('/login?voltar=/amigos', { replace: true });
+  }, [ativa, carregando, usuario, navigate]);
 
   useEffect(() => {
     if (aba !== 'encontrar' || !usuario) return undefined;

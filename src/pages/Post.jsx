@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonFooter, IonPage } from '@ionic/react';
 import { FaPaperPlane, FaTrash } from 'react-icons/fa6';
 import AppHeader from '../components/AppHeader';
@@ -12,12 +12,12 @@ import { FEED, apagarComentario, comentar, ouvirComentarios, ouvirPost } from '.
 import { getRing } from '../lib/rings';
 import { tempoRelativo } from '../lib/datas';
 import { useAuth } from '../context/AuthContext';
+import { useParametro } from '../lib/rotas';
 
 // Uma publicação com todos os comentários e a caixa para comentar.
 export default function Post() {
-  const location = useLocation();
   const navigate = useNavigate();
-  const id = new URLSearchParams(location.search).get('id') || '';
+  const id = useParametro('/post', 'id');
   const { usuario, perfil } = useAuth();
   const [post, setPost] = useState(undefined);
   const [comentarios, setComentarios] = useState([]);

@@ -20,6 +20,7 @@ import {
 import { db } from '../lib/firebase';
 import { hoje, diaAnterior } from '../lib/datas';
 import { CHAT } from '../lib/missoes';
+import { useEscolherFoto } from '../lib/midia';
 import { comprimirImagem } from '../lib/imagens';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
 import {
@@ -101,13 +102,13 @@ export default function Conversa({
 
   const listaRef = useRef(null);
   const textoRef = useRef(null);
-  const arquivoRef = useRef(null);
   const pertoDoFim = useRef(true);
   const idsConhecidos = useRef(null);
 
   // Escuta as mensagens em tempo real (últimas 80) direto do Firestore.
   useEffect(() => {
-    if (!podeParticipar) return undefined;
+    // Caminho incompleto (ex.: id ainda vazio): não abre a conversa, em vez de quebrar a tela.
+    if (!podeParticipar || chaveCaminho.split('/').some((parte) => !parte)) return undefined;
     idsConhecidos.current = null;
     const consulta = query(collection(db, ...chaveCaminho.split('/')), orderBy('criadoEm'), limitToLast(80));
     return onSnapshot(
@@ -187,6 +188,9 @@ export default function Conversa({
     requestAnimationFrame(() => setDestacada(id));
     setTimeout(() => setDestacada((d) => (d === id ? null : d)), 1500);
   };
+
+  // Câmera ou galeria (pede permissão só quando usar).
+  const abrirFoto = useEscolherFoto((arquivo) => anexarArquivo(arquivo), setErroEnvio);
 
   const anexarArquivo = async (arquivo) => {
     if (!arquivo) return;
@@ -591,18 +595,6 @@ export default function Conversa({
         )}
 
         <div className="flex items-end gap-2">
-          <input
-            ref={arquivoRef}
-            type="file"
-            accept="image/*"
-            tabIndex={-1}
-            className="sr-only"
-            aria-hidden="true"
-            onChange={(e) => {
-              anexarArquivo(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
 
           <div className="flex min-h-11 flex-1 items-end rounded-xl border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
             <button
@@ -648,7 +640,7 @@ export default function Conversa({
             {!editando && (
               <button
                 type="button"
-                onClick={() => arquivoRef.current?.click()}
+                onClick={abrirFoto}
                 disabled={processandoImagem || enviando}
                 aria-label="Anexar imagem"
                 className="flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-foreground-muted transition disabled:opacity-50"

@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { FaImage, FaXmark } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import CampoRevisado from './RevisaoTexto';
+import { useEscolherFoto } from '../lib/midia';
 import { comprimirImagem } from '../lib/imagens';
 import { FEED, publicarPost } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
@@ -9,7 +10,6 @@ import { useAuth } from '../context/AuthContext';
 // Caixa "O que está acontecendo?" do topo do feed: texto, foto e botão de publicar.
 export default function NovoPost({ onPublicado, onErro }) {
   const { perfil, setPerfil } = useAuth();
-  const inputRef = useRef(null);
   const [texto, setTexto] = useState('');
   const [imagem, setImagem] = useState(null);
   const [preparando, setPreparando] = useState(false);
@@ -29,6 +29,8 @@ export default function NovoPost({ onPublicado, onErro }) {
       setPreparando(false);
     }
   };
+
+  const abrirFoto = useEscolherFoto(escolherImagem, onErro);
 
   const publicar = async (e) => {
     e.preventDefault();
@@ -84,20 +86,9 @@ export default function NovoPost({ onPublicado, onErro }) {
         )}
 
         <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            aria-label="Escolher imagem"
-            onChange={(e) => {
-              escolherImagem(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
           <button
             type="button"
-            onClick={() => inputRef.current?.click()}
+            onClick={abrirFoto}
             disabled={preparando || enviando}
             aria-label="Adicionar imagem"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10"

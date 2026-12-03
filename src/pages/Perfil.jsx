@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import {
   FaPenToSquare,
@@ -36,6 +36,7 @@ import Campo, { classeCampo, a11yCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
 import { listarMissoes, editarPerfil, acaoMissao } from '../lib/servicos';
 import ImagemSalva from '../components/ImagemSalva';
+import { useParametro, useTelaAtiva } from '../lib/rotas';
 
 function CartaoNumero({ Icon, rotulo, valor, detalhe, cor = 'text-primary-text bg-primary/10' }) {
   return (
@@ -166,24 +167,25 @@ function FormEditarPerfil({ perfil, onSalvar, onCancelar }) {
 export default function Perfil() {
   const contentRef = useRef(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const { usuario, perfil, setPerfil, carregando, sair } = useAuth();
+  const ativa = useTelaAtiva('/perfil');
+  const novo = useParametro('/perfil', 'novo');
   const [missoes, setMissoes] = useState([]);
   const [editando, setEditando] = useState(false);
   const [concluindo, setConcluindo] = useState('');
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    if (!carregando && !usuario) navigate('/login?voltar=/perfil', { replace: true });
-  }, [carregando, usuario, navigate]);
+    if (ativa && !carregando && !usuario) navigate('/login?voltar=/perfil', { replace: true });
+  }, [ativa, carregando, usuario, navigate]);
 
   useEffect(() => {
     if (carregando || !usuario) return;
-    if (new URLSearchParams(location.search).get('novo') === '1') {
+    if (novo === '1') {
       setEditando(true);
       navigate('/perfil', { replace: true });
     }
-  }, [carregando, usuario, location.search, navigate]);
+  }, [carregando, usuario, novo, navigate]);
 
   useEffect(() => {
     listarMissoes()

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage, IonRefresher, IonRefresherContent } from '@ionic/react';
 import {
   FaLocationDot,
@@ -31,6 +31,7 @@ import { nivelDe } from '../lib/gamificacao';
 import { diasDesde } from '../lib/datas';
 import { missaoConcluida } from '../lib/missoes';
 import { linkPerfil } from '../lib/perfis';
+import { useParametro, useTelaAtiva } from '../lib/rotas';
 
 const ABAS = [
   { id: 'posts', rotulo: 'Publicações', Icon: FaRegNewspaper },
@@ -79,9 +80,9 @@ function GrupoMissoes({ titulo, missoes, detalhe }) {
 // Perfil público de outro protetor, como numa rede social:
 // foto, banner, bio, nível, publicações, missões e conquistas.
 export default function Protetor() {
-  const location = useLocation();
   const navigate = useNavigate();
-  const uid = new URLSearchParams(location.search).get('uid') || '';
+  const uid = useParametro('/protetor', 'uid');
+  const ativa = useTelaAtiva('/protetor');
   const { usuario } = useAuth();
   const { estadoCom } = useAmigos();
 
@@ -95,8 +96,8 @@ export default function Protetor() {
 
   // O próprio perfil fica na aba Perfil.
   useEffect(() => {
-    if (usuario && uid === usuario.uid) navigate('/perfil', { replace: true });
-  }, [usuario, uid, navigate]);
+    if (ativa && usuario && uid === usuario.uid) navigate('/perfil', { replace: true });
+  }, [ativa, usuario, uid, navigate]);
 
   const carregar = useCallback(async () => {
     if (!uid) return setPerfil(null);

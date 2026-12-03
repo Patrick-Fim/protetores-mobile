@@ -11,20 +11,22 @@ import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import LinkPerfil from '../components/LinkPerfil';
 import BotaoAmizade from '../components/BotaoAmizade';
+import { useTelaAtiva } from '../lib/rotas';
 
 const formatar = (n) => new Intl.NumberFormat('pt-BR').format(n || 0);
 
 export default function Time() {
   const contentRef = useRef(null);
   const navigate = useNavigate();
+  const ativa = useTelaAtiva('/time');
   const { usuario, perfil, carregando } = useAuth();
   const { abrirTime } = useAmigos();
   const [membros, setMembros] = useState([]);
   const [placar, setPlacar] = useState(null);
 
   useEffect(() => {
-    if (!carregando && !usuario) navigate('/login?voltar=/time', { replace: true });
-  }, [carregando, usuario, navigate]);
+    if (ativa && !carregando && !usuario) navigate('/login?voltar=/time', { replace: true });
+  }, [ativa, carregando, usuario, navigate]);
 
   const anel = perfil?.anel;
 

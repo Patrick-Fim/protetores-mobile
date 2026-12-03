@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import {
   FaArrowLeft,
@@ -35,6 +35,7 @@ import Campo, { classeCampo, a11yCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
 import SeloPrazo from '../components/SeloPrazo';
 import Conversa from '../components/Conversa';
+import { useParametro } from '../lib/rotas';
 
 function FormEditarMissao({ missao, onSalvar, onCancelar }) {
   const [dados, setDados] = useState({
@@ -136,9 +137,8 @@ function FormEditarMissao({ missao, onSalvar, onCancelar }) {
 
 export default function Missao() {
   const contentRef = useRef(null);
-  const location = useLocation();
   const navigate = useNavigate();
-  const id = new URLSearchParams(location.search).get('id') || '';
+  const id = useParametro('/missao', 'id');
   const { usuario, perfil, setPerfil } = useAuth();
 
   const [dados, setDados] = useState(null);

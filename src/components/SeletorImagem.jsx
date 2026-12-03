@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { FaImage, FaTrash, FaTriangleExclamation } from 'react-icons/fa6';
 import { comprimirImagem } from '../lib/imagens';
 import Button from './Button';
 import ImagemSalva from './ImagemSalva';
+import { useEscolherFoto } from '../lib/midia';
 
 // Formato da pré-visualização de cada tipo de imagem.
 const MOLDURAS = {
@@ -14,7 +15,6 @@ const MOLDURAS = {
 // Escolha de imagem com pré-visualização e compressão automática.
 // valor: id da imagem já salva, data URL da imagem nova ou null (sem imagem).
 export default function SeletorImagem({ id, rotulo, formato = 'capa', valor, onChange, dica }) {
-  const inputRef = useRef(null);
   const [processando, setProcessando] = useState(false);
   const [erro, setErro] = useState('');
   const redondo = formato === 'avatar';
@@ -31,6 +31,8 @@ export default function SeletorImagem({ id, rotulo, formato = 'capa', valor, onC
       setProcessando(false);
     }
   };
+
+  const abrirFoto = useEscolherFoto(escolher, setErro);
 
   return (
     <div className="space-y-2">
@@ -51,19 +53,7 @@ export default function SeletorImagem({ id, rotulo, formato = 'capa', valor, onC
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={inputRef}
-            id={id}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            aria-labelledby={`${id}-rotulo`}
-            onChange={(e) => {
-              escolher(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-          <Button variant="outline" size="sm" disabled={processando} onClick={() => inputRef.current?.click()}>
+          <Button variant="outline" size="sm" disabled={processando} onClick={abrirFoto}>
             <FaImage aria-hidden="true" />
             {processando ? 'Preparando...' : valor ? 'Trocar imagem' : 'Escolher imagem'}
           </Button>

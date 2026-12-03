@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import AppHeader from '../components/AppHeader';
 import MissionCard from '../components/MissionCard';
@@ -30,12 +30,12 @@ import {
   FaTrash,
   FaArrowRight,
 } from 'react-icons/fa6';
+import { useParametro } from '../lib/rotas';
 
 const FILTROS = [{ id: 'todos', label: 'Todos os Anéis' }, ...RINGS];
 
 export default function Missoes() {
   const contentRef = useRef(null);
-  const location = useLocation();
   const navigate = useNavigate();
   const { usuario, perfil, setPerfil } = useAuth();
   const [acaoEmAndamento, setAcaoEmAndamento] = useState(false);
@@ -76,12 +76,12 @@ export default function Missoes() {
 
   const [novaId, setNovaId] = useState(null);
 
+  const nova = useParametro('/missoes', 'nova');
   useEffect(() => {
-    const id = new URLSearchParams(location.search).get('nova');
-    if (!id) return;
-    setNovaId(id);
+    if (!nova) return;
+    setNovaId(nova);
     navigate('/missoes', { replace: true });
-  }, [location.search, navigate]);
+  }, [nova, navigate]);
 
   useEffect(() => {
     if (loading || !novaId) return;

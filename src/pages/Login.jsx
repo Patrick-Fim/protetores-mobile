@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import {
   createUserWithEmailAndPassword,
@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import AppHeader from '../components/AppHeader';
 import Button from '../components/Button';
 import AsciiGlobe from '../components/AsciiGlobe';
+import { useParametro, useTelaAtiva } from '../lib/rotas';
 
 const ERROS_FIREBASE = {
   'auth/invalid-credential': 'E-mail ou senha incorretos.',
@@ -49,8 +50,7 @@ const VANTAGENS = [
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // Só aceita voltar para páginas internas (evita redirecionar para outro site).
-function destinoSeguro(search) {
-  const voltar = new URLSearchParams(search).get('voltar');
+function destinoSeguro(voltar) {
   return voltar && voltar.startsWith('/') && !voltar.startsWith('//') ? voltar : '/perfil';
 }
 
@@ -67,12 +67,17 @@ function MensagemErro({ nome, erro }) {
 export default function Login() {
   const contentRef = useRef(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const { usuario, carregando, definirNomePendente } = useAuth();
 
-  const [modo, setModo] = useState(() =>
-    new URLSearchParams(location.search).get('modo') === 'cadastrar' ? 'cadastrar' : 'entrar'
-  );
+  const ativa = useTelaAtiva('/login');
+  const voltar = useParametro('/login', 'voltar');
+  const modoUrl = useParametro('/login', 'modo');
+  const [modo, setModo] = useState(() => (modoUrl === 'cadastrar' ? 'cadastrar' : 'entrar'));
+
+  // A tela pode ser reaproveitada (ex.: "Criar conta" depois de "Entrar"): segue o ?modo= da URL.
+  useEffect(() => {
+    if (ativa) setModo(modoUrl === 'cadastrar' ? 'cadastrar' : 'entrar');
+  }, [ativa, modoUrl]);
   const [campos, setCampos] = useState({ nome: '', email: '', senha: '', confirmarSenha: '' });
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
@@ -81,8 +86,8 @@ export default function Login() {
   const [mostrarSenha, setMostrarSenha] = useState(false);
 
   useEffect(() => {
-    if (!carregando && usuario) navigate(destinoSeguro(location.search), { replace: true });
-  }, [carregando, usuario, navigate, location.search]);
+    if (ativa && !carregando && usuario) navigate(destinoSeguro(voltar), { replace: true });
+  }, [ativa, carregando, usuario, navigate, voltar]);
 
   const cadastro = modo === 'cadastrar';
 
@@ -133,7 +138,7 @@ export default function Login() {
         return;
       }
       await signInWithEmailAndPassword(auth, email, campos.senha);
-      navigate(destinoSeguro(location.search), { replace: true });
+      navigate(destinoSeguro(voltar), { replace: true });
     } catch (err) {
       definirNomePendente('');
       setErroGeral(mensagemDeErro(err));
