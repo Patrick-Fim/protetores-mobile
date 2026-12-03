@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaCircleHalfStroke, FaHeart, FaFlagCheckered, FaTrash, FaImage } from 'react-icons/fa6';
+import { FaCircleHalfStroke, FaHeart, FaFlagCheckered, FaTrash, FaImage, FaBookmark } from 'react-icons/fa6';
+import { useSalvos } from '../lib/salvos';
 import { listarMeusStories, apagarStory, FUNDOS_STORY } from '../lib/stories';
-import { listarCurtidas } from '../lib/feed';
+import { listarCurtidas, listarPostsPorIds } from '../lib/feed';
 import { getRing } from '../lib/rings';
 import { tempoRelativo } from '../lib/datas';
 import { aceitaProtetores, missaoConcluida } from '../lib/missoes';
@@ -12,6 +13,7 @@ import VisualizadorImagem from './VisualizadorImagem';
 const ABAS = [
   { id: 'stories', rotulo: 'Stories', Icon: FaCircleHalfStroke },
   { id: 'curtidas', rotulo: 'Curtidas', Icon: FaHeart },
+  { id: 'salvos', rotulo: 'Salvos', Icon: FaBookmark },
   { id: 'missoes', rotulo: 'Missões', Icon: FaFlagCheckered },
 ];
 
@@ -99,18 +101,19 @@ function ArquivoStories({ uid }) {
   );
 }
 
-// Publicações que você curtiu.
-function PostsCurtidos({ uid }) {
+// Lista de publicações (curtidas ou salvas). chave: muda quando precisa recarregar.
+function ListaPosts({ carregar, chave, vazio, Icon = FaHeart }) {
   const [lista, setLista] = useState(null);
   const [erro, setErro] = useState('');
 
   useEffect(() => {
-    listarCurtidas(uid).then(setLista).catch((e) => setErro(e.message));
-  }, [uid]);
+    carregar().then(setLista).catch((e) => setErro(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
 
   if (erro) return <Vazio>{erro}</Vazio>;
   if (!lista) return <Carregando />;
-  if (!lista.length) return <Vazio>Você ainda não curtiu nenhuma publicação.</Vazio>;
+  if (!lista.length) return <Vazio>{vazio}</Vazio>;
 
   return (
     <ul className="mt-4 divide-y divide-border">
@@ -120,8 +123,8 @@ function PostsCurtidos({ uid }) {
             {p.imagemId ? (
               <ImagemSalva id={p.imagemId} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
             ) : (
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-red-500">
-                <FaHeart aria-hidden="true" />
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-text">
+                <Icon aria-hidden="true" />
               </span>
             )}
             <span className="min-w-0 flex-1">
@@ -193,11 +196,12 @@ function MissoesParticipadas({ uid, perfil, missoes }) {
 // Histórico do perfil: seus stories antigos, posts curtidos e missões de que participou.
 export default function HistoricoPerfil({ uid, perfil, missoes }) {
   const [aba, setAba] = useState('stories');
+  const salvos = useSalvos(uid);
 
   return (
     <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
       <h2 className="text-lg font-bold text-foreground">Histórico</h2>
-      <div role="tablist" aria-label="Histórico" className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-foreground/5 p-1">
+      <div role="tablist" aria-label="Histórico" className="mt-3 grid grid-cols-4 gap-1 rounded-xl bg-foreground/5 p-1">
         {ABAS.map(({ id, rotulo, Icon }) => (
           <button
             key={id}
@@ -205,7 +209,7 @@ export default function HistoricoPerfil({ uid, perfil, missoes }) {
             role="tab"
             aria-selected={aba === id}
             onClick={() => setAba(id)}
-            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold transition ${
+            className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-xs font-bold transition sm:flex-row sm:gap-1.5 sm:text-sm ${
               aba === id ? 'bg-card text-foreground shadow-sm' : 'text-foreground-muted'
             }`}
           >
@@ -215,7 +219,17 @@ export default function HistoricoPerfil({ uid, perfil, missoes }) {
       </div>
       <div role="tabpanel">
         {aba === 'stories' && <ArquivoStories uid={uid} />}
-        {aba === 'curtidas' && <PostsCurtidos uid={uid} />}
+        {aba === 'curtidas' && (
+          <ListaPosts carregar={() => listarCurtidas(uid)} chave={uid} vazio="Você ainda não curtiu nenhuma publicação." />
+        )}
+        {aba === 'salvos' && (
+          <ListaPosts
+            carregar={() => listarPostsPorIds(salvos)}
+            chave={salvos.join(',')}
+            Icon={FaBookmark}
+            vazio="Nada salvo ainda. Toque no marcador de uma publicação para guardar aqui."
+          />
+        )}
         {aba === 'missoes' && <MissoesParticipadas uid={uid} perfil={perfil} missoes={missoes} />}
       </div>
     </section>

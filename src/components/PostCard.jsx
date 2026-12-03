@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple, FaFlag, FaEyeSlash } from 'react-icons/fa6';
+import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple, FaFlag, FaEyeSlash, FaBookmark, FaRegBookmark, FaPen } from 'react-icons/fa6';
+import Modal from './Modal';
+import CampoRevisado from './RevisaoTexto';
+import { useSalvos, alternarSalvo } from '../lib/salvos';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
@@ -14,7 +17,7 @@ import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
 import { classeItem } from '../lib/loja';
 import { tempoRelativo } from '../lib/datas';
-import { alternarCurtida, apagarPost, registrarVisualizacao } from '../lib/feed';
+import { FEED, alternarCurtida, apagarPost, editarPost, registrarVisualizacao } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
 
 // Uma publicação do feed, no estilo de rede social: autor, texto, imagem e ações.
@@ -38,6 +41,35 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
   const curtiu = curtidaLocal ?? curtiuServidor;
   const totalCurtidas = (post.totalCurtidas || 0) + (curtidaLocal === null || curtidaLocal === curtiuServidor ? 0 : curtidaLocal ? 1 : -1);
   const [apagando, setApagando] = useState(false);
+  const salvos = useSalvos(usuario?.uid);
+  const salvo = salvos.includes(post.id);
+  const [editando, setEditando] = useState(null); // texto em edição
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+
+  const salvar = async (e) => {
+    e.stopPropagation();
+    if (!usuario) return navigate('/login?voltar=/feed');
+    try {
+      await alternarSalvo(post.id, !salvo);
+      onAviso?.(salvo ? 'Removida dos salvos.' : 'Publicação salva! Veja no Histórico do seu perfil.');
+    } catch (erro) {
+      onErro?.(erro.message);
+    }
+  };
+
+  const salvarEdicao = async (e) => {
+    e.preventDefault();
+    try {
+      setSalvandoEdicao(true);
+      await editarPost(post, editando);
+      setEditando(null);
+      onAviso?.('Publicação editada.');
+    } catch (erro) {
+      onErro?.(erro.message);
+    } finally {
+      setSalvandoEdicao(false);
+    }
+  };
 
   // Conta 1 visualização quando a publicação fica pelo menos metade na tela por 1 segundo
   // (na tela da publicação, conta ao abrir). Cada protetor conta uma vez só.
@@ -146,11 +178,12 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
             {ring.label}
           </span>
           <span className="shrink-0 text-foreground-muted">· {tempoRelativo(post.criadoEm)}</span>
+          {post.editadoEm && <span className="shrink-0 text-xs text-foreground-muted">(editado)</span>}
         </header>
 
         {post.texto && (
           <p className={`mt-1 whitespace-pre-wrap break-words text-[15px] leading-snug text-foreground ${completo ? '' : 'line-clamp-[10]'}`}>
-            <TextoComTags texto={post.texto} />
+            <TextoComTags texto={post.texto} mencoes={post.mencoes} />
           </p>
         )}
 
@@ -216,6 +249,32 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
             <FaShareNodes aria-hidden="true" />
           </button>
 
+          {usuario && (
+            <button
+              type="button"
+              onClick={salvar}
+              aria-pressed={salvo}
+              aria-label={salvo ? 'Remover dos salvos' : 'Salvar publicação'}
+              className={`${acao} ${salvo ? 'text-primary-text' : 'hover:text-primary-text'}`}
+            >
+              {salvo ? <FaBookmark aria-hidden="true" /> : <FaRegBookmark aria-hidden="true" />}
+            </button>
+          )}
+
+          {meu && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setEditando(post.texto || '');
+              }}
+              aria-label="Editar publicação"
+              className={`${acao} ml-auto hover:text-primary-text`}
+            >
+              <FaPen aria-hidden="true" />
+            </button>
+          )}
+
           {usuario && !meu && (
             <button
               type="button"
@@ -236,7 +295,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
               onClick={apagar}
               disabled={apagando}
               aria-label="Apagar publicação"
-              className={`${acao} ml-auto hover:text-ring-fire`}
+              className={`${acao} ${meu ? '' : 'ml-auto'} hover:text-ring-fire`}
             >
               <FaTrash aria-hidden="true" />
             </button>
@@ -260,6 +319,32 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
             onEnviada={() => onAviso?.('Denúncia enviada. Obrigado por cuidar da comunidade!')}
             onErro={onErro}
           />
+        </span>
+      )}
+
+      {editando !== null && (
+        <span onClick={(e) => e.stopPropagation()}>
+          <Modal isOpen onClose={() => setEditando(null)} title="Editar publicação">
+            <form onSubmit={salvarEdicao} className="space-y-4">
+              <CampoRevisado
+                value={editando}
+                onChange={(e) => setEditando(e.target.value)}
+                maxLength={FEED.limiteTexto}
+                rows={4}
+                alturaMaxima={260}
+                aria-label="Texto da publicação"
+                caixaClassName="rounded-2xl border border-border bg-background focus-within:border-primary"
+                className="px-4 py-3 text-[16px] leading-snug text-foreground"
+              />
+              <p className="text-right text-xs text-foreground-muted">{editando.length}/{FEED.limiteTexto}</p>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setEditando(null)} className="cursor-pointer rounded-xl px-4 py-2 text-sm font-bold text-foreground-muted">Cancelar</button>
+                <button type="submit" disabled={salvandoEdicao} className="cursor-pointer rounded-xl bg-primary-dark px-4 py-2 text-sm font-bold text-white disabled:opacity-50 dark:text-slate-950">
+                  {salvandoEdicao ? 'Salvando...' : 'Salvar'}
+                </button>
+              </div>
+            </form>
+          </Modal>
         </span>
       )}
 
