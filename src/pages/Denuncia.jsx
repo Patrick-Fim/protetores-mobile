@@ -11,8 +11,8 @@ import { RINGS, getRing } from '../lib/rings';
 import Campo, { classeCampo } from '../components/Campo';
 import SeletorImagem from '../components/SeletorImagem';
 import { criarMissao } from '../lib/servicos';
-import { erroPrazo } from '../lib/missoes';
 import { hoje } from '../lib/datas';
+import { validarCampoDenuncia, validarDenuncia } from '../validators/denuncia';
 import {
   FaBullhorn,
   FaCircleCheck,
@@ -65,41 +65,9 @@ export default function Denuncia() {
   const [successMessage, setSuccessMessage] = useState('');
   const [apiError, setApiError] = useState('');
 
+  // As regras ficam em validators/denuncia.js; aqui só mostramos os erros.
   const validateField = (name, value) => {
-    let error = '';
-    const val = value ? value.trim() : '';
-
-    if (name === 'reporterName') {
-      if (!val) error = 'Informe seu nome completo.';
-      else if (val.length < 3) error = 'O nome deve ter no mínimo 3 caracteres.';
-      else if (!val.includes(' ')) error = 'Por favor, informe seu nome e sobrenome.';
-    }
-
-    if (name === 'reporterEmail') {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-      if (!val) error = 'Informe seu e-mail de contato.';
-      else if (!emailRegex.test(val)) error = 'Insira um e-mail válido (ex: nome@dominio.com).';
-    }
-
-    if (name === 'title') {
-      if (!val) error = 'Digite um título para a denúncia.';
-      else if (val.length < 5) error = 'O título deve ter no mínimo 5 caracteres.';
-    }
-
-    if (name === 'location') {
-      if (!val) error = 'Informe a Cidade e UF do ocorrido.';
-      else if (val.length < 3) error = 'Informe Cidade e Estado válidos (ex: Ijuí, RS).';
-    }
-
-    if (name === 'description') {
-      if (!val) error = 'Descreva os detalhes da denúncia.';
-      else if (val.length < 15) error = 'A descrição deve ter pelo menos 15 caracteres.';
-    }
-
-    if (name === 'prazo') {
-      error = erroPrazo(val);
-    }
-
+    const error = validarCampoDenuncia(name, value);
     setErrors((prev) => ({ ...prev, [name]: error }));
     return error;
   };
@@ -118,11 +86,8 @@ export default function Denuncia() {
   };
 
   const validateForm = () => {
-    const newErrors = {};
-    Object.keys(formData).forEach((key) => {
-      const err = validateField(key, formData[key]);
-      if (err) newErrors[key] = err;
-    });
+    const newErrors = validarDenuncia(formData);
+    setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
