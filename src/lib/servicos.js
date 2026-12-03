@@ -59,10 +59,19 @@ import {
   // Cache em memória dos perfis públicos (atualizado sempre que o usuário altera seu perfil).
   const cachePerfis = new Map();
   const promessasPerfis = new Map();
+  const horaCache = new Map();
+  // Depois deste tempo o perfil é buscado de novo (para ver foto/nome novos dos outros).
+  const VALIDADE_CACHE = 5 * 60 * 1000;
   
   function atualizarCachePerfil(uid, dados) {
-    if (uid && dados) cachePerfis.set(uid, perfilPublico(uid, dados));
+    if (uid && dados) {
+      cachePerfis.set(uid, perfilPublico(uid, dados));
+      horaCache.set(uid, Date.now());
+    }
   }
+  
+  // Perfil já carregado (sem buscar no servidor).
+  export const perfilEmCache = (uid) => cachePerfis.get(uid) || null;
   
   // ============================ XP ============================
   
@@ -620,7 +629,7 @@ import {
     const unicos = [...new Set(uids)].filter(Boolean);
     await Promise.all(
       unicos.map(async (uid) => {
-        if (cachePerfis.has(uid)) return;
+        if (cachePerfis.has(uid) && Date.now() - (horaCache.get(uid) || 0) < VALIDADE_CACHE) return;
         if (!promessasPerfis.has(uid)) {
           const promessa = getDoc(refUsuario(uid))
             .then((snap) => {

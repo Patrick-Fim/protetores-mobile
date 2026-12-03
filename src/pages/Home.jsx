@@ -21,6 +21,7 @@ import ImagemSalva from '../components/ImagemSalva';
 import SeloPrazo from '../components/SeloPrazo';
 import { FaixaEstatisticas } from '../components/EstatisticasAoVivo';
 import { useAuth } from '../context/AuthContext';
+import { useAutores } from '../lib/autores';
 import { listarMissoes, ranking } from '../lib/servicos';
 import { ouvirFeed } from '../lib/feed';
 import { getRing } from '../lib/rings';
@@ -108,6 +109,7 @@ export default function Home() {
   const { usuario, perfil, carregando } = useAuth();
   const [missoes, setMissoes] = useState(null);
   const [posts, setPosts] = useState(null);
+  const autorAtual = useAutores((posts || []).map((p) => p.autorUid));
   const [top, setTop] = useState(null);
   const [versao, setVersao] = useState(0);
 
@@ -277,7 +279,10 @@ export default function Home() {
                   Ninguém publicou ainda. <span className="font-bold text-primary-text">Seja o primeiro!</span>
                 </Link>
               ) : (
-                posts.map((p) => (
+                posts.map((original) => {
+                  const atual = autorAtual(original.autorUid, { nome: original.autorNome, anel: original.autorAnel, avatarId: original.autorAvatarId });
+                  const p = { ...original, autorNome: atual.nome, autorAnel: atual.anel, autorAvatarId: atual.avatarId };
+                  return (
                   <Link key={p.id} to={`/post?id=${p.id}`} className="flex gap-3 border-b border-border px-4 py-3 last:border-b-0 active:bg-foreground/5">
                     <Avatar nome={p.autorNome} anel={p.autorAnel} fotoId={p.autorAvatarId} tamanho="sm" />
                     <span className="min-w-0 flex-1">
@@ -289,7 +294,8 @@ export default function Home() {
                     </span>
                     {p.imagemId && <ImagemSalva id={p.imagemId} aria-hidden="true" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
                   </Link>
-                ))
+                  );
+                })
               )}
             </div>
           </section>

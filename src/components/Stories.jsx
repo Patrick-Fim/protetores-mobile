@@ -9,6 +9,7 @@ import LinkPerfil from './LinkPerfil';
 import Modal from './Modal';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
+import { useAutores } from '../lib/autores';
 import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { comprimirImagem } from '../lib/imagens';
 import { tempoRelativo } from '../lib/datas';
@@ -43,10 +44,12 @@ export default function Stories({ onErro, onPublicado }) {
   }, [usuario]);
 
   const { bloqueados } = useAmigos();
-  const grupos = useMemo(
-    () => agruparStories(stories.filter((s) => !bloqueados.includes(s.autorUid)), usuario?.uid),
-    [stories, usuario, bloqueados]
-  );
+  const autorAtual = useAutores(stories.map((s) => s.autorUid));
+  const grupos = agruparStories(stories.filter((s) => !bloqueados.includes(s.autorUid)), usuario?.uid).map((g) => {
+    // Foto, nome e anel de agora de quem postou.
+    const atual = autorAtual(g.uid, { nome: g.nome, anel: g.anel, avatarId: g.avatarId });
+    return { ...g, nome: atual.nome, anel: atual.anel, avatarId: atual.avatarId };
+  });
   const meuGrupo = grupos.find((g) => g.uid === usuario?.uid);
 
   if (!usuario && grupos.length === 0) return null;

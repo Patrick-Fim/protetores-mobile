@@ -23,6 +23,7 @@ import { db } from '../lib/firebase';
 import { hoje, diaAnterior } from '../lib/datas';
 import { CHAT } from '../lib/missoes';
 import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
+import { useAutores } from '../lib/autores';
 import { comprimirImagem } from '../lib/imagens';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
 import {
@@ -80,6 +81,7 @@ export default function Conversa({
   const idBase = caminho.join('-');
   const { perfil } = useAuth();
   const [mensagens, setMensagens] = useState([]);
+  const autorAtual = useAutores(mensagens.map((m) => m.autorUid));
   const [carregando, setCarregando] = useState(true);
   const [erroConversa, setErroConversa] = useState('');
 
@@ -493,6 +495,8 @@ export default function Conversa({
             const minha = m.autorUid === usuarioUid;
             const anterior = mensagens[i - 1];
             const novoDia = !anterior || diaDe(anterior.criadoEm) !== diaDe(m.criadoEm);
+            // Foto, nome e anel de agora (não os de quando a mensagem foi enviada).
+            const atual = autorAtual(m.autorUid, { nome: m.autorNome, anel: m.autorAnel, avatarId: m.autorAvatarId });
             const agrupada =
               !novoDia && anterior.autorUid === m.autorUid && new Date(m.criadoEm) - new Date(anterior.criadoEm) < CINCO_MINUTOS;
 
@@ -507,8 +511,8 @@ export default function Conversa({
                 )}
 
                 <BolhaMensagem
-                  mensagem={m}
-                  fotoId={fotosMembros[m.autorUid] || m.autorAvatarId}
+                  mensagem={{ ...m, autorNome: atual.nome, autorAnel: atual.anel }}
+                  fotoId={atual.avatarId || fotosMembros[m.autorUid] || null}
                   minha={minha}
                   emGrupo={emGrupo}
                   agrupada={agrupada}

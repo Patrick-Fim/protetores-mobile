@@ -19,6 +19,7 @@ import { classeItem } from '../lib/loja';
 import { tempoRelativo } from '../lib/datas';
 import { FEED, alternarCurtida, apagarPost, editarPost, registrarVisualizacao } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
+import { useAutores } from '../lib/autores';
 
 // Uma publicação do feed, no estilo de rede social: autor, texto, imagem e ações.
 // completo: na tela da publicação o texto não é cortado e o cartão não vira link.
@@ -33,7 +34,15 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
   const ehAdmin = useEhAdmin(usuario?.uid);
   const meu = usuario?.uid === post.autorUid;
   const oculto = ocultoPorDenuncias(post) && !meu && !ehAdmin && !mostrarOculto;
-  const ring = getRing(post.autorAnel);
+  // Foto, nome e anel de agora (não os de quando o post foi feito).
+  const autor = useAutores([post.autorUid])(post.autorUid, {
+    nome: post.autorNome,
+    anel: post.autorAnel,
+    avatarId: post.autorAvatarId,
+    moldura: post.autorMoldura,
+    corNome: post.autorCorNome,
+  });
+  const ring = getRing(autor.anel);
   const curtiuServidor = usuario ? (post.curtidas || []).includes(usuario.uid) : false;
 
   // Curtida otimista: a tela responde na hora e o servidor confirma depois.
@@ -117,7 +126,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
   const compartilhar = async (e) => {
     e.stopPropagation();
     if (usuario) return setEncaminhando(true);
-    const texto = `${post.autorNome} no Protetores da Terra: ${post.texto || ''}`.trim();
+    const texto = `${autor.nome} no Protetores da Terra: ${post.texto || ''}`.trim();
     try {
       if (navigator.share) await navigator.share({ title: 'Protetores da Terra', text: texto });
       else await navigator.clipboard?.writeText(texto);
@@ -166,13 +175,13 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
       onClick={abrir}
       className={`flex gap-3 border-b border-border px-4 py-3.5 ${completo ? '' : 'cursor-pointer active:bg-foreground/5'} ${apagando ? 'opacity-50' : ''}`}
     >
-      <LinkPerfil uid={post.autorUid} aria-label={`Perfil de ${post.autorNome}`} className="shrink-0 self-start">
-        <Avatar nome={post.autorNome} anel={post.autorAnel} fotoId={post.autorAvatarId} tamanho="md" moldura={post.autorMoldura} />
+      <LinkPerfil uid={post.autorUid} aria-label={`Perfil de ${autor.nome}`} className="shrink-0 self-start">
+        <Avatar nome={autor.nome} anel={autor.anel} fotoId={autor.avatarId} tamanho="md" moldura={autor.moldura} />
       </LinkPerfil>
 
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-1.5 text-sm">
-          <LinkPerfil uid={post.autorUid} className={`truncate font-bold hover:underline ${classeItem(post.autorCorNome) || 'text-foreground'}`}>{post.autorNome}</LinkPerfil>
+          <LinkPerfil uid={post.autorUid} className={`truncate font-bold hover:underline ${classeItem(autor.corNome) || 'text-foreground'}`}>{autor.nome}</LinkPerfil>
           {post.autorVerificado && <SeloVerificado className="-ml-0.5 text-[13px]" />}
           <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold text-white dark:text-slate-950 ${ring.bg}`}>
             {ring.label}

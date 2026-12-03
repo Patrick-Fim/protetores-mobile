@@ -5,6 +5,7 @@ import { FaPaperPlane, FaTrash, FaFlag, FaHeart, FaRegHeart, FaReply, FaXmark } 
 import TextoComTags from '../components/TextoComTags';
 import { useMencoes } from '../components/SugestoesMencao';
 import { handleDe } from '../lib/mencoes';
+import { useAutores } from '../lib/autores';
 import Denunciar from '../components/Denunciar';
 import { ocultoPorDenuncias, removerConteudo, useEhAdmin } from '../lib/moderacao';
 import AppHeader from '../components/AppHeader';
@@ -37,6 +38,7 @@ export default function Post() {
   const [respondendo, setRespondendo] = useState(null);
   const campoComentario = useRef(null);
   const mencoes = useMencoes(texto, setTexto);
+  const autorAtual = useAutores(comentarios.map((c) => c.autorUid));
 
   // Comentários de primeiro nível e as respostas de cada um (em ordem de chegada).
   const { raizes, respostasDe } = useMemo(() => {
@@ -111,7 +113,15 @@ export default function Post() {
     }
   };
 
-  const renderComentario = (c, ehResposta = false) => {
+  const renderComentario = (original, ehResposta = false) => {
+    // Foto, nome e anel de agora do autor do comentário.
+    const atual = autorAtual(original.autorUid, {
+      nome: original.autorNome,
+      anel: original.autorAnel,
+      avatarId: original.autorAvatarId,
+      moldura: original.autorMoldura,
+    });
+    const c = { ...original, autorNome: atual.nome, autorAnel: atual.anel, autorAvatarId: atual.avatarId, autorMoldura: atual.moldura };
     const ring = getRing(c.autorAnel);
     const curtidas = c.curtidas || [];
     const curtiu = usuario && curtidas.includes(usuario.uid);
