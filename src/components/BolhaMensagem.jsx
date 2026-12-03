@@ -23,6 +23,7 @@ export default function BolhaMensagem({
   mensagem,
   fotoId,
   minha = false,
+  emGrupo = false,
   agrupada = false,
   uidAtual,
   favorita = false,
@@ -88,7 +89,8 @@ export default function BolhaMensagem({
         </span>
       )}
 
-      {!minha &&
+      {/* Em grupo (time, missão) todas as mensagens mostram foto e nome, inclusive as suas. */}
+      {(!minha || emGrupo) &&
         (agrupada ? (
           <span className="w-8 shrink-0" />
         ) : (
@@ -98,9 +100,9 @@ export default function BolhaMensagem({
         ))}
 
       <div className={`flex min-w-0 max-w-[80%] flex-col ${minha ? 'items-end' : 'items-start'}`}>
-        {!agrupada && !minha && (
-          <LinkPerfil uid={mensagem.autorUid} onClick={fecharChat} className={`mb-1 ml-1 text-xs font-bold ${ring.text}`}>
-            {autorNome}
+        {!agrupada && (!minha || emGrupo) && (
+          <LinkPerfil uid={mensagem.autorUid} onClick={fecharChat} className={`mb-1 text-xs font-bold ${minha ? 'mr-1' : 'ml-1'} ${ring.text}`}>
+            {minha ? `${autorNome} (você)` : autorNome}
           </LinkPerfil>
         )}
 

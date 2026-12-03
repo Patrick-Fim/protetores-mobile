@@ -73,6 +73,8 @@ export default function Conversa({
   compacto = false,
 }) {
   const chaveCaminho = caminho.join('/');
+  // Chat do time e da missão são em grupo; conversas privadas (conversas/...) são a dois.
+  const emGrupo = caminho[0] !== 'conversas';
   const idBase = caminho.join('-');
   const { perfil } = useAuth();
   const [mensagens, setMensagens] = useState([]);
@@ -503,6 +505,7 @@ export default function Conversa({
                   mensagem={m}
                   fotoId={fotosMembros[m.autorUid] || m.autorAvatarId}
                   minha={minha}
+                  emGrupo={emGrupo}
                   agrupada={agrupada}
                   uidAtual={usuarioUid}
                   favorita={favoritas.has(m.id)}
