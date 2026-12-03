@@ -14,7 +14,8 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { auth } from './firebaseAuth';
-import { apagarImagem, enviarImagem } from './servicos';
+import { apagarImagem, enviarImagem, enviarMensagem, idPar } from './servicos';
+import { notificar } from './notificacoes';
 import { FORMATO_DATA_URL } from './imagens';
 
 export const DURACAO_STORY = 24 * 60 * 60 * 1000;
@@ -98,6 +99,28 @@ export async function marcarStoryVisto(story) {
   } catch {
     // Sem conexão: tudo bem, conta da próxima vez.
   }
+}
+
+export const REACOES_STORY = ['❤️', '🔥', '👏', '😂', '😮', '🌱'];
+
+// Reação rápida: fica no story (o autor vê na lista de quem viu) e avisa o autor uma vez.
+export async function reagirStory(story, emoji) {
+  const usuario = usuarioAtual();
+  await updateDoc(doc(db, 'stories', story.id), { [`reacoes.${usuario.uid}`]: emoji });
+  notificar(story.autorUid, 'reacaoStory', { texto: emoji, idFixo: `reacaoStory_${story.id}_${usuario.uid}` });
+}
+
+// Responder um story: vira mensagem na conversa privada (só entre amigos).
+export async function responderStory(story, texto, perfil) {
+  const usuario = usuarioAtual();
+  const resposta = String(texto || '').trim();
+  if (!resposta) throw new Error('Escreva uma resposta.');
+  const sobre = story.texto ? ` "${story.texto.slice(0, 60)}"` : story.imagemId ? ' (foto)' : '';
+  await enviarMensagem(
+    ['conversas', idPar(usuario.uid, story.autorUid), 'mensagens'],
+    { texto: `↪️ Respondeu ao seu story${sobre}: ${resposta}`.slice(0, 1000) },
+    perfil
+  );
 }
 
 export async function apagarStory(story) {

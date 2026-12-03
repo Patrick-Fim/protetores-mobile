@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { raizPortal } from '../lib/portal';
 import { useVoltarAndroid } from '../lib/rotas';
-import { FaPlus, FaXmark, FaTrash, FaEye, FaImage, FaChevronLeft, FaChevronRight } from 'react-icons/fa6';
+import { FaPlus, FaXmark, FaTrash, FaEye, FaImage, FaChevronLeft, FaChevronRight, FaPaperPlane } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
 import Modal from './Modal';
 import { useAuth } from '../context/AuthContext';
+import { useAmigos } from '../context/AmigosContext';
 import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { comprimirImagem } from '../lib/imagens';
 import { tempoRelativo } from '../lib/datas';
@@ -16,6 +17,9 @@ import {
   FUNDOS_STORY,
   LIMITE_LEGENDA,
   agruparStories,
+  REACOES_STORY,
+  reagirStory,
+  responderStory,
   apagarStory,
   limparStoriesVencidos,
   marcarStoryVisto,
@@ -38,7 +42,11 @@ export default function Stories({ onErro, onPublicado }) {
     if (usuario) limparStoriesVencidos(usuario.uid);
   }, [usuario]);
 
-  const grupos = useMemo(() => agruparStories(stories, usuario?.uid), [stories, usuario]);
+  const { bloqueados } = useAmigos();
+  const grupos = useMemo(
+    () => agruparStories(stories.filter((s) => !bloqueados.includes(s.autorUid)), usuario?.uid),
+    [stories, usuario, bloqueados]
+  );
   const meuGrupo = grupos.find((g) => g.uid === usuario?.uid);
 
   if (!usuario && grupos.length === 0) return null;
@@ -207,7 +215,11 @@ function CriarStory({ onFechar, onErro, onPublicado }) {
 }
 
 function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
-  const { usuario } = useAuth();
+  const { usuario, perfil } = useAuth();
+  const { estadoCom } = useAmigos();
+  const [resposta, setResposta] = useState('');
+  const [enviandoResposta, setEnviandoResposta] = useState(false);
+  const [reagido, setReagido] = useState(null);
   const [g, setG] = useState(inicio);
   const [i, setI] = useState(() => {
     // Começa no primeiro story ainda não visto daquela pessoa.
@@ -264,6 +276,35 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
     setVistos(story.vistoPor.map((uid) => ({ uid, ...perfis[uid] })));
   };
 
+  const reagir = async (emoji) => {
+    try {
+      setReagido(emoji);
+      navigator.vibrate?.(15);
+      await reagirStory(story, emoji);
+      setTimeout(() => setReagido(null), 900);
+    } catch (erro) {
+      setReagido(null);
+      onErro?.(erro.message);
+    }
+  };
+
+  const enviarResposta = async (e) => {
+    e.preventDefault();
+    if (!resposta.trim() || enviandoResposta) return;
+    try {
+      setEnviandoResposta(true);
+      await responderStory(story, resposta, perfil);
+      setResposta('');
+      setPausado(false);
+      setReagido('✉️');
+      setTimeout(() => setReagido(null), 900);
+    } catch (erro) {
+      onErro?.(erro.message);
+    } finally {
+      setEnviandoResposta(false);
+    }
+  };
+
   const apagar = async () => {
     if (!window.confirm('Apagar este story?')) return;
     try {
@@ -283,7 +324,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
         {story.texto && (
           <p
             className={`absolute inset-x-4 text-center font-display font-black text-white drop-shadow-lg ${
-              story.imagemId ? 'bottom-24 rounded-xl bg-black/45 px-3 py-2 text-lg' : 'top-1/2 -translate-y-1/2 text-3xl'
+              story.imagemId ? `${!meu && usuario ? 'bottom-40' : 'bottom-24'} rounded-xl bg-black/45 px-3 py-2 text-lg` : 'top-1/2 -translate-y-1/2 text-3xl'
             }`}
           >
             {story.texto}
@@ -340,6 +381,55 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
           <FaChevronRight />
         </button>
 
+        {reagido && (
+          <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-7xl animate-scaleUp">
+            {reagido}
+          </span>
+        )}
+
+        {!meu && usuario && (
+          <div className="absolute inset-x-0 bottom-0 space-y-2 bg-linear-to-t from-black/60 to-transparent px-3 pb-[calc(var(--ion-safe-area-bottom)+0.75rem)] pt-8">
+            <div className="flex justify-center gap-2" role="group" aria-label="Reagir ao story">
+              {REACOES_STORY.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => reagir(emoji)}
+                  aria-label={`Reagir com ${emoji}`}
+                  aria-pressed={story.reacoes?.[usuario.uid] === emoji}
+                  className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-xl transition active:scale-90 ${
+                    story.reacoes?.[usuario.uid] === emoji ? 'bg-white/35' : 'bg-black/35'
+                  }`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            {estadoCom(story.autorUid) === 'amigos' && (
+              <form onSubmit={enviarResposta} className="flex items-center gap-2">
+                <input
+                  value={resposta}
+                  onChange={(e) => setResposta(e.target.value)}
+                  onFocus={() => setPausado(true)}
+                  onBlur={() => !resposta && setPausado(false)}
+                  maxLength={300}
+                  placeholder={`Responder a ${grupo.nome.split(' ')[0]}...`}
+                  aria-label={`Responder ao story de ${grupo.nome}`}
+                  className="min-w-0 flex-1 rounded-full border border-white/50 bg-black/30 px-4 py-2.5 text-[16px] text-white placeholder:text-white/70 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!resposta.trim() || enviandoResposta}
+                  aria-label="Enviar resposta"
+                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-slate-900 disabled:opacity-40"
+                >
+                  <FaPaperPlane aria-hidden="true" />
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
         {meu && (
           <div className="absolute inset-x-0 bottom-0 pb-[calc(var(--ion-safe-area-bottom)+1rem)]">
             {vistos ? (
@@ -357,7 +447,8 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
                     {vistos.map((p) => (
                       <li key={p.uid} className="flex items-center gap-2">
                         <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} tamanho="sm" />
-                        <span className="text-sm font-semibold text-foreground">{p.nome || 'Protetor'}</span>
+                        <span className="flex-1 text-sm font-semibold text-foreground">{p.nome || 'Protetor'}</span>
+                        {story.reacoes?.[p.uid] && <span className="text-lg" aria-label="Reação">{story.reacoes[p.uid]}</span>}
                       </li>
                     ))}
                   </ul>
