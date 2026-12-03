@@ -129,7 +129,7 @@ export default function Post() {
       {post && (
         <IonFooter className="ion-no-border">
           {usuario ? (
-            <form onSubmit={enviar} className="flex items-end gap-2 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <form onSubmit={enviar} className="flex items-end gap-2 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,var(--ion-safe-area-bottom))]">
               <label htmlFor="comentario" className="sr-only">Escreva um comentário</label>
               <textarea
                 id="comentario"

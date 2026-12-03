@@ -40,7 +40,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
 
   return (
     <IonHeader className="ion-no-border">
-      <div className="border-b border-border bg-card/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <div className="border-b border-border bg-card/90 pt-[var(--ion-safe-area-top)] backdrop-blur-md">
         <div className="flex h-14 items-center gap-1 px-2">
           {voltar ? (
             <button type="button" onClick={irParaTras} aria-label="Voltar" className={botao}>

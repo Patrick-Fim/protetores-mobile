@@ -434,7 +434,7 @@ export default function Conversa({
               type="button"
               onClick={() => setImagemAberta(null)}
               aria-label="Fechar imagem"
-              className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              className="absolute right-4 top-[max(1rem,var(--ion-safe-area-top))] flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
             >
               <FaXmark aria-hidden="true" />
             </button>
