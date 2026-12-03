@@ -27,6 +27,7 @@ import {
   import { validarCamposMissao, aceitaProtetores, CHAT, ANEIS_IDS } from './missoes';
   import { RINGS } from './rings';
   import { FORMATOS_IMAGEM, FORMATO_DATA_URL } from './imagens';
+  import { notificar } from './notificacoes';
   
   const refUsuario = (uid) => doc(db, 'usuarios', uid);
   
@@ -522,12 +523,14 @@ import {
       status: 'pendente',
       criadoEm: new Date().toISOString(),
     });
+    notificar(outroUid, 'pedido', { idFixo: `pedido_${usuario.uid}` });
   }
   
   // Aceita um pedido recebido.
   export async function aceitarAmizade(par) {
-    usuarioAtual();
+    const usuario = usuarioAtual();
     await updateDoc(doc(db, 'amizades', par), { status: 'aceita', aceitaEm: new Date().toISOString() });
+    notificar(par.split('_').find((uid) => uid !== usuario.uid), 'aceito');
   }
   
   // Recusa, cancela ou desfaz uma amizade.

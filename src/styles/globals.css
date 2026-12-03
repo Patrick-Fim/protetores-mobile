@@ -348,3 +348,19 @@ ion-tab-button.tab-selected ion-icon {
     scroll-behavior: auto !important;
   }
 }
+/* Sininho das notificações balançando quando há novidade. */
+@keyframes sino {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(14deg); }
+  20%, 40% { transform: rotate(-14deg); }
+}
+.animate-sino { animation: sino 2.4s ease-in-out infinite; transform-origin: 50% 10%; }
+@media (prefers-reduced-motion: reduce) { .animate-sino { animation: none; } }
+
+/* Balão de notificação nova (topo da tela). */
+ion-toast.balao-notificacao {
+  --background: var(--card);
+  --color: var(--foreground);
+  --border-radius: 16px;
+  --box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}

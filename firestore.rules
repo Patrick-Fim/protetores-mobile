@@ -151,6 +151,20 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['online', 'visto', 'naoPerturbe']);
     }
 
+    // ---------- Notificações (curtidas, comentários, amizades...) ----------
+    match /notificacoes/{uid}/itens/{item} {
+      // Só o dono vê, marca como lida e apaga.
+      allow read, delete: if logado() && request.auth.uid == uid;
+      allow update: if logado() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida']);
+      // Qualquer protetor avisa outro, sempre em nome próprio.
+      allow create: if logado() && request.auth.uid != uid
+        && request.resource.data.deUid == request.auth.uid
+        && request.resource.data.tipo in ['curtida', 'comentario', 'pedido', 'aceito', 'voto', 'story']
+        && request.resource.data.lida == false
+        && request.resource.data.get('texto', '').size() <= 120;
+    }
+
     // ---------- Imagens (foto de perfil, banner, capa) ----------
     match /imagens/{imagem} {
       allow read: if true;

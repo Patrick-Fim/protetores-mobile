@@ -21,6 +21,7 @@ import { auth } from './firebaseAuth';
 import { enviarImagem, apagarImagem, ganharXp, enviarMensagem } from './servicos';
 import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
+import { notificar } from './notificacoes';
 
 export const FEED = {
   limiteTexto: 500,
@@ -120,6 +121,7 @@ export async function alternarCurtida(post) {
     curtidas: curtiu ? arrayRemove(usuario.uid) : arrayUnion(usuario.uid),
     totalCurtidas: increment(curtiu ? -1 : 1),
   });
+  if (!curtiu) notificar(post.autorUid, 'curtida', { postId: post.id, idFixo: `curtida_${post.id}_${usuario.uid}` });
   return !curtiu;
 }
 
@@ -164,7 +166,7 @@ export async function registrarVisualizacao(post) {
 }
 
 // Comenta e atualiza o contador da publicação na mesma gravação.
-export async function comentar(postId, texto, perfil) {
+export async function comentar(postId, texto, perfil, autorPost = null) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
   if (!conteudo) throw new Error('Escreva um comentário.');
@@ -180,6 +182,7 @@ export async function comentar(postId, texto, perfil) {
   });
   lote.update(doc(db, 'posts', postId), { totalComentarios: increment(1) });
   await lote.commit();
+  notificar(autorPost, 'comentario', { postId, texto: conteudo });
 }
 
 // O autor apaga o próprio comentário.

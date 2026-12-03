@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonHeader } from '@ionic/react';
-import { FaArrowLeft, FaMoon, FaSun, FaRightToBracket } from 'react-icons/fa6';
+import { FaArrowLeft, FaMoon, FaSun, FaRightToBracket, FaBell } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import Foguinho from './Foguinho';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
+import { useNotificacoes } from '../context/NotificacoesContext';
 
 // Lê e alterna o tema (claro/escuro), guardado no aparelho.
 function useTema() {
@@ -31,6 +32,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
   const { usuario, perfil, carregando } = useAuth();
   const [escuro, alternarTema] = useTema();
   const { naoPerturbe } = useAmigos();
+  const { naoLidas } = useNotificacoes();
 
   const irParaTras = () => {
     if (window.history.length > 1) navigate(-1);
@@ -59,6 +61,17 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
           </h1>
 
           {acoes}
+
+          {usuario && (
+            <Link to="/notificacoes" aria-label={naoLidas ? `Notificações, ${naoLidas} novas` : 'Notificações'} className={`relative ${botao}`}>
+              <FaBell aria-hidden="true" className={naoLidas ? 'animate-sino' : ''} />
+              {naoLidas > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-black text-white ring-2 ring-card">
+                  {naoLidas > 9 ? '9+' : naoLidas}
+                </span>
+              )}
+            </Link>
+          )}
 
           <button
             type="button"

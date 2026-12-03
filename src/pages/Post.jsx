@@ -41,7 +41,7 @@ export default function Post() {
     if (!texto.trim() || enviando) return;
     try {
       setEnviando(true);
-      await comentar(id, texto, perfil);
+      await comentar(id, texto, perfil, post?.autorUid);
       setTexto('');
     } catch (erro) {
       mostrarAviso('erro', erro.message);
