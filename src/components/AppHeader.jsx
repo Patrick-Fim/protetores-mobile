@@ -48,7 +48,7 @@ export default function AppHeader({ titulo, voltar, acoes, semPerfil = false }) 
             </button>
           ) : (
             <Link to="/" aria-label="Protetores da Terra, início" className="ml-1.5 mr-1 shrink-0">
-              <img src="/ProTer2.png" alt="" className="h-9 w-9 object-contain" />
+              <img src="/logo-app.webp" alt="" className="h-9 w-9 rounded-xl object-cover shadow-sm" />
             </Link>
           )}
 

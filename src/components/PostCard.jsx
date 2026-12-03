@@ -4,6 +4,7 @@ import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
+import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
 import { tempoRelativo } from '../lib/datas';
 import { alternarCurtida, apagarPost, registrarVisualizacao } from '../lib/feed';
@@ -15,6 +16,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
   const navigate = useNavigate();
   const { usuario, setPerfil } = useAuth();
   const cartao = useRef(null);
+  const [encaminhando, setEncaminhando] = useState(false);
   const ring = getRing(post.autorAnel);
   const curtiuServidor = usuario ? (post.curtidas || []).includes(usuario.uid) : false;
 
@@ -28,7 +30,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
   // (na tela da publicação, conta ao abrir). Cada protetor conta uma vez só.
   useEffect(() => {
     const elemento = cartao.current;
-    if (!usuario || !elemento || usuario.uid === post.autorUid || (post.visualizadoPor || []).includes(usuario.uid)) return undefined;
+    if (!usuario || !elemento || (post.visualizadoPor || []).includes(usuario.uid)) return undefined;
     if (completo) {
       registrarVisualizacao(post);
       return undefined;
@@ -66,8 +68,10 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
     }
   };
 
+  // Logado: escolhe amigos/time para encaminhar. Sem login: compartilha fora do app.
   const compartilhar = async (e) => {
     e.stopPropagation();
+    if (usuario) return setEncaminhando(true);
     const texto = `${post.autorNome} no Protetores da Terra: ${post.texto || ''}`.trim();
     try {
       if (navigator.share) await navigator.share({ title: 'Protetores da Terra', text: texto });
@@ -157,7 +161,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
             <FaChartSimple aria-hidden="true" /> {visualizacoes}
           </span>
 
-          <button type="button" onClick={compartilhar} aria-label="Compartilhar" className={`${acao} hover:text-primary-text`}>
+          <button type="button" onClick={compartilhar} aria-label="Encaminhar publicação" className={`${acao} hover:text-primary-text`}>
             <FaShareNodes aria-hidden="true" />
           </button>
 
@@ -174,6 +178,12 @@ export default function PostCard({ post, completo = false, onErro, onApagado }) 
           )}
         </footer>
       </div>
+
+      {encaminhando && (
+        <span onClick={(e) => e.stopPropagation()}>
+          <EncaminharPublicacao post={post} onFechar={() => setEncaminhando(false)} />
+        </span>
+      )}
     </article>
   );
 }

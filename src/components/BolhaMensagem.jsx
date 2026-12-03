@@ -1,7 +1,9 @@
 import { useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { FaChevronDown, FaShare, FaStar, FaThumbtack, FaCircleCheck, FaRegCircle } from 'react-icons/fa6';
 import Avatar from './Avatar';
 import LinkPerfil from './LinkPerfil';
+import ImagemSalva from './ImagemSalva';
 import { useAmigos } from '../context/AmigosContext';
 import { getRing } from '../lib/rings';
 import { resumoReacoes } from '../lib/chat';
@@ -154,6 +156,33 @@ export default function BolhaMensagem({
               <span className="block font-bold">{resposta.autorNome}</span>
               <span className="line-clamp-2 opacity-90">{resposta.texto || (resposta.temImagem ? '📷 Foto' : '')}</span>
             </button>
+          )}
+
+          {/* Publicação do Feed compartilhada */}
+          {mensagem.post && !apagada && (
+            <Link
+              to={`/post?id=${mensagem.post.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (modoSelecao) return e.preventDefault();
+                fecharChat();
+              }}
+              className={`mb-1 block w-60 max-w-full overflow-hidden rounded-xl border text-left text-inherit no-underline ${
+                minha ? 'border-white/30 bg-black/15' : 'border-border bg-background'
+              }`}
+            >
+              {mensagem.post.imagemId && (
+                <ImagemSalva id={mensagem.post.imagemId} alt="" className="h-32 w-full object-cover" />
+              )}
+              <span className="block px-2.5 py-2">
+                <span className="flex items-center gap-1.5 text-xs font-bold">
+                  <Avatar nome={mensagem.post.autorNome} anel={mensagem.post.autorAnel} fotoId={mensagem.post.autorAvatarId} tamanho="sm" className="!h-5 !w-5 !text-[8px]" />
+                  <span className="truncate">{mensagem.post.autorNome}</span>
+                </span>
+                {mensagem.post.texto && <span className="mt-1 line-clamp-3 text-[13px] opacity-90">{mensagem.post.texto}</span>}
+                <span className="mt-1.5 block text-[11px] font-bold opacity-75">📰 Ver publicação no Feed</span>
+              </span>
+            </Link>
           )}
 
           {apagada ? (

@@ -18,7 +18,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { auth } from './firebaseAuth';
-import { enviarImagem, apagarImagem, ganharXp } from './servicos';
+import { enviarImagem, apagarImagem, ganharXp, enviarMensagem } from './servicos';
 import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
 
@@ -133,11 +133,27 @@ export async function apagarPost(post) {
   return ganharXp(-XP.publicar).catch(() => null);
 }
 
-// Visualizações: cada protetor conta uma vez por publicação (o autor não conta).
+// Resumo da publicação que vai dentro de uma mensagem do chat (cartão clicável).
+export const resumoPost = (post) => ({
+  id: post.id,
+  autorUid: post.autorUid,
+  autorNome: post.autorNome,
+  autorAnel: post.autorAnel || 'terra',
+  autorAvatarId: post.autorAvatarId || null,
+  texto: String(post.texto || '').slice(0, 200),
+  imagemId: post.imagemId || null,
+});
+
+// Envia a publicação para uma conversa (amigo ou chat do time).
+export async function encaminharPost(post, caminhoDestino, perfil) {
+  await enviarMensagem(caminhoDestino, { texto: '', post: resumoPost(post) }, perfil);
+}
+
+// Visualizações: cada protetor (o autor também) conta uma vez por publicação.
 const jaVistos = new Set();
 export async function registrarVisualizacao(post) {
   const uid = auth.currentUser?.uid;
-  if (!uid || !post?.id || post.autorUid === uid) return;
+  if (!uid || !post?.id) return;
   if ((post.visualizadoPor || []).includes(uid) || jaVistos.has(post.id)) return;
   jaVistos.add(post.id);
   try {

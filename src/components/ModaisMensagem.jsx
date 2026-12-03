@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { FaCheck, FaShare, FaUsers } from 'react-icons/fa6';
+import { FaCheck, FaShare, FaShareNodes, FaUsers } from 'react-icons/fa6';
 import Modal from './Modal';
 import Avatar from './Avatar';
 import { carregarPerfisPublicos } from '../lib/servicos';
-import { encaminharMensagem } from '../lib/chat';
+import { encaminharMensagem, previaMensagem } from '../lib/chat';
+import { encaminharPost } from '../lib/feed';
 import { getRing } from '../lib/rings';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
@@ -34,7 +35,7 @@ export function InfoMensagem({ mensagem, onFechar }) {
       {mensagem && (
         <div className="space-y-4">
           <p className="line-clamp-3 rounded-xl bg-foreground/5 px-3 py-2 text-sm text-foreground">
-            {mensagem.texto || (mensagem.imagem ? '📷 Foto' : '')}
+            {previaMensagem(mensagem)}
           </p>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-3">
@@ -91,14 +92,22 @@ export function InfoMensagem({ mensagem, onFechar }) {
   );
 }
 
-// "Encaminhar": escolhe para onde mandar (amigos e o chat do seu time).
-export function EncaminharMensagem({ mensagem, caminhoAtual, onFechar, onEncaminhada }) {
+// Lista de destinos (chat do time e amigos) com um botão "Enviar" em cada um.
+// enviarPara(caminho): faz o envio; caminhoAtual: conversa aberta (fica de fora da lista).
+function EscolherDestino({ aberto, titulo, previa, caminhoAtual = [], enviarPara, onFechar, onEnviado, rodape }) {
   const { perfil } = useAuth();
   const { amigos, parCom } = useAmigos();
   const [enviando, setEnviando] = useState('');
   const [enviados, setEnviados] = useState([]);
   const [erro, setErro] = useState('');
   const atual = caminhoAtual.join('/');
+
+  useEffect(() => {
+    if (!aberto) {
+      setEnviados([]);
+      setErro('');
+    }
+  }, [aberto]);
 
   const ring = getRing(perfil?.anel);
   const destinos = [
@@ -124,9 +133,9 @@ export function EncaminharMensagem({ mensagem, caminhoAtual, onFechar, onEncamin
     try {
       setErro('');
       setEnviando(destino.id);
-      await encaminharMensagem(mensagem, destino.caminho, perfil);
+      await enviarPara(destino.caminho, perfil);
       setEnviados((l) => [...l, destino.id]);
-      onEncaminhada?.(destino.nome);
+      onEnviado?.(destino.nome);
     } catch (falha) {
       setErro(falha.message);
     } finally {
@@ -135,17 +144,15 @@ export function EncaminharMensagem({ mensagem, caminhoAtual, onFechar, onEncamin
   };
 
   return (
-    <Modal isOpen={Boolean(mensagem)} onClose={onFechar} title="Encaminhar mensagem">
-      {mensagem && (
+    <Modal isOpen={aberto} onClose={onFechar} title={titulo}>
+      {aberto && (
         <div className="space-y-3">
-          <p className="line-clamp-2 rounded-xl bg-foreground/5 px-3 py-2 text-sm text-foreground">
-            {mensagem.texto || (mensagem.imagem ? '📷 Foto' : '')}
-          </p>
+          <p className="line-clamp-2 rounded-xl bg-foreground/5 px-3 py-2 text-sm text-foreground">{previa}</p>
           {erro && <p role="alert" className="text-sm font-semibold text-danger-text">{erro}</p>}
           {destinos.length === 0 ? (
-            <p className="text-sm text-foreground-muted">Adicione amigos para encaminhar mensagens.</p>
+            <p className="text-sm text-foreground-muted">Adicione amigos para encaminhar.</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto">
               {destinos.map((d) => {
                 const feito = enviados.includes(d.id);
                 return (
@@ -167,8 +174,58 @@ export function EncaminharMensagem({ mensagem, caminhoAtual, onFechar, onEncamin
               })}
             </ul>
           )}
+          {rodape}
         </div>
       )}
     </Modal>
+  );
+}
+
+// "Encaminhar" uma mensagem do chat.
+export function EncaminharMensagem({ mensagem, caminhoAtual, onFechar, onEncaminhada }) {
+  return (
+    <EscolherDestino
+      aberto={Boolean(mensagem)}
+      titulo="Encaminhar mensagem"
+      previa={previaMensagem(mensagem)}
+      caminhoAtual={caminhoAtual}
+      enviarPara={(caminho, perfil) => encaminharMensagem(mensagem, caminho, perfil)}
+      onFechar={onFechar}
+      onEnviado={onEncaminhada}
+    />
+  );
+}
+
+// "Encaminhar" uma publicação do Feed para amigos ou para o chat do time.
+// Também oferece compartilhar fora do app (WhatsApp, etc.) pelo menu do celular.
+export function EncaminharPublicacao({ post, onFechar, onEnviada }) {
+  const compartilharFora = async () => {
+    const texto = `${post.autorNome} no Protetores da Terra: ${post.texto || ''}`.trim();
+    try {
+      if (navigator.share) await navigator.share({ title: 'Protetores da Terra', text: texto });
+      else await navigator.clipboard?.writeText(texto);
+    } catch {
+      // Compartilhamento cancelado.
+    }
+  };
+
+  return (
+    <EscolherDestino
+      aberto={Boolean(post)}
+      titulo="Encaminhar publicação"
+      previa={post ? `${post.autorNome}: ${post.texto || '📷 Foto'}` : ''}
+      enviarPara={(caminho, perfil) => encaminharPost(post, caminho, perfil)}
+      onFechar={onFechar}
+      onEnviado={onEnviada}
+      rodape={
+        <button
+          type="button"
+          onClick={compartilharFora}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-bold text-foreground"
+        >
+          <FaShareNodes aria-hidden="true" /> Compartilhar fora do app
+        </button>
+      }
+    />
   );
 }

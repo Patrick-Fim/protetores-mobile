@@ -27,6 +27,7 @@ import {
   editarMensagem,
   fixarMensagem,
   lerFavoritas,
+  previaMensagem,
   reagirMensagem,
   resumoResposta,
 } from '../lib/chat';
@@ -55,7 +56,7 @@ function rotuloDia(iso) {
   return formatoData.format(new Date(iso));
 }
 
-const previa = (m) => m?.texto || (m?.imagem ? '📷 Foto' : '');
+const previa = previaMensagem;
 
 // Conversa em tempo real, reutilizada no chat da missão, do time e nas conversas privadas.
 export default function Conversa({

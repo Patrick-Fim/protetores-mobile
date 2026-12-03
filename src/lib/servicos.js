@@ -459,10 +459,11 @@ import {
   // Envia uma mensagem (texto e/ou imagem) em qualquer conversa.
   // caminho: onde ficam as mensagens, ex.: ['missoes', id, 'mensagens'], ['times', 'fogo', 'mensagens'].
   // extras: { resposta: {id, autorNome, texto, temImagem}, encaminhada: true } (ver lib/chat.js).
-  export async function enviarMensagem(caminho, { texto, imagem, resposta = null, encaminhada = false }, perfil) {
+  // post: resumo de uma publicação do Feed compartilhada na conversa (ver resumoPost em feed.js).
+  export async function enviarMensagem(caminho, { texto, imagem, resposta = null, encaminhada = false, post = null }, perfil) {
     const usuario = usuarioAtual();
     const conteudo = String(texto || '').trim();
-    if (!conteudo && !imagem) throw new Error('Escreva uma mensagem ou envie uma imagem.');
+    if (!conteudo && !imagem && !post) throw new Error('Escreva uma mensagem ou envie uma imagem.');
     if (conteudo.length > CHAT.limiteTexto) throw new Error(`A mensagem deve ter no máximo ${CHAT.limiteTexto} caracteres.`);
     if (imagem && (imagem.length > CHAT.limiteImagem || !FORMATO_DATA_URL.test(imagem))) {
       throw new Error('Imagem inválida ou grande demais.');
@@ -478,6 +479,7 @@ import {
       apagada: false,
       resposta: resposta || null,
       encaminhada: Boolean(encaminhada),
+      post: post || null,
       criadoEm: new Date().toISOString(),
     });
   }

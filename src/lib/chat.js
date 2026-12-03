@@ -48,18 +48,26 @@ export async function fixarMensagem(caminho, mensagem) {
 }
 
 // Resumo da mensagem respondida, guardado junto com a resposta.
+// Texto curto que representa a mensagem (prévias, respostas, modais).
+export const previaMensagem = (m) =>
+  m?.texto || (m?.post ? `📰 Publicação de ${m.post.autorNome}` : m?.imagem ? '📷 Foto' : '');
+
 export function resumoResposta(mensagem) {
   return {
     id: mensagem.id,
     autorNome: mensagem.autorNome,
-    texto: String(mensagem.texto || '').slice(0, 140),
+    texto: String(previaMensagem(mensagem)).slice(0, 140),
     temImagem: Boolean(mensagem.imagem),
   };
 }
 
-// Encaminha a mensagem (texto e imagem) para outra conversa.
+// Encaminha a mensagem (texto, imagem e publicação compartilhada) para outra conversa.
 export async function encaminharMensagem(mensagem, caminhoDestino, perfil) {
-  await enviarMensagem(caminhoDestino, { texto: mensagem.texto || '', imagem: mensagem.imagem || null, encaminhada: true }, perfil);
+  await enviarMensagem(
+    caminhoDestino,
+    { texto: mensagem.texto || '', imagem: mensagem.imagem || null, post: mensagem.post || null, encaminhada: true },
+    perfil
+  );
 }
 
 // Agrupa as reações: [{ emoji, total, minha }], do mais usado ao menos usado.
