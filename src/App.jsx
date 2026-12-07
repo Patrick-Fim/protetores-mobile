@@ -45,7 +45,8 @@ import Protetor from './pages/Protetor';
 import './styles/globals.css';
 
 // Transição própria ao entrar/voltar de telas (src/lib/transicoes.js).
-setupIonicReact({ navAnimation: animacaoNavegacao });
+// mode 'md': o iPhone fica com o mesmo visual do Android (sem isso o Ionic troca abas, fontes e espaçamentos no iOS).
+setupIonicReact({ mode: 'md', navAnimation: animacaoNavegacao });
 
 const App = () => (
   <IonApp>
