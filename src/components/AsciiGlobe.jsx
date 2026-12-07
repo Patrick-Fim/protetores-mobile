@@ -136,7 +136,8 @@ function desenhar(ctx, largura, altura, rotacao, cores) {
 }
 
 // Planeta Terra desenhado com caracteres, girando em tempo real (canvas).
-export default function AsciiGlobe({ className = '' }) {
+// Sem `cores`, usa as cores do tema; com `cores` ({ terra, mar }), fica sempre igual (bom sobre fundo escuro).
+export default function AsciiGlobe({ className = '', cores: coresFixas }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -151,6 +152,10 @@ export default function AsciiGlobe({ className = '' }) {
     let visivel = true;
 
     const lerCores = () => {
+      if (coresFixas) {
+        Object.assign(cores, coresFixas);
+        return;
+      }
       const estilo = getComputedStyle(document.documentElement);
       cores.terra = estilo.getPropertyValue('--accent').trim() || cores.terra;
       cores.mar = estilo.getPropertyValue('--primary').trim() || cores.mar;
@@ -205,7 +210,8 @@ export default function AsciiGlobe({ className = '' }) {
       observadorTema.disconnect();
       observadorVisibilidade.disconnect();
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coresFixas?.terra, coresFixas?.mar]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className={`block h-full w-full ${className}`} />;
 }

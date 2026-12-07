@@ -126,6 +126,14 @@ ion-tab-button {
 .animate-scaleUp { animation: scaleUp 0.25s ease-out both; }
 .animate-float { animation: float 6s ease-in-out infinite; }
 .animate-orbit { animation: orbit 60s linear infinite; }
+/* Painel de impacto: Anéis girando em volta do globo e cartões entrando. */
+.animate-orbit-impacto { animation: orbit 36s linear infinite; }
+.animate-orbit-impacto-contra { animation: orbit 36s linear infinite reverse; }
+@keyframes impactoEntrar {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.impacto-entrar { animation: impactoEntrar 0.5s ease-out both; }
 
 /* Chama do foguinho tremulando. */
 @keyframes chama {

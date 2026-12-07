@@ -19,7 +19,7 @@ import Avatar from '../components/Avatar';
 import Foguinho from '../components/Foguinho';
 import ImagemSalva from '../components/ImagemSalva';
 import SeloPrazo from '../components/SeloPrazo';
-import { FaixaEstatisticas } from '../components/EstatisticasAoVivo';
+import { PainelImpacto } from '../components/EstatisticasAoVivo';
 import { useAuth } from '../context/AuthContext';
 import { useAutores } from '../lib/autores';
 import { listarMissoes, ranking } from '../lib/servicos';
@@ -333,9 +333,7 @@ export default function Home() {
           </section>
 
           {/* Impacto da plataforma */}
-          <section aria-label="Números de impacto" className="mx-4 overflow-hidden rounded-2xl border border-border bg-card">
-            <FaixaEstatisticas />
-          </section>
+          <PainelImpacto />
         </main>
       </IonContent>
     </IonPage>
