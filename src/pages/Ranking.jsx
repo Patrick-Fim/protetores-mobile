@@ -243,9 +243,9 @@ export default function Ranking() {
                     const ehVoce = usuario?.uid === p.uid;
                     const nivel = nivelDe(p.xp);
                     return (
-                      <li key={p.uid} className={`flex items-center gap-4 px-5 py-4 ${ehVoce ? 'bg-primary/5' : ''}`}>
-                        <span className="w-8 text-center font-display text-lg font-black text-foreground-muted">{p.posicao}</span>
-                        <LinkPerfil uid={p.uid} className="flex min-w-0 flex-1 items-center gap-4">
+                      <li key={p.uid} className={`flex items-center gap-2 px-3 py-4 sm:gap-4 sm:px-5 ${ehVoce ? 'bg-primary/5' : ''}`}>
+                        <span className="w-6 shrink-0 text-center font-display text-lg font-black text-foreground-muted sm:w-8">{p.posicao}</span>
+                        <LinkPerfil uid={p.uid} className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-4">
                         <Avatar nome={p.nome} anel={p.anel} fotoId={p.avatarId} moldura={p.moldura} />
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1.5 truncate font-bold text-foreground">
@@ -254,7 +254,7 @@ export default function Ranking() {
                             <SeloLiga xpMes={p.xpMes} compacto />
                             {ehVoce && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary-text">você</span>}
                           </p>
-                          <p className="text-xs text-foreground-muted">
+                          <p className="truncate text-xs text-foreground-muted">
                             Nível {nivel.numero} · {nivel.nome}
                             {p.cidade ? ` · ${p.cidade}` : ''}
                           </p>
@@ -268,7 +268,7 @@ export default function Ranking() {
                           </span>
                           <Foguinho dias={p.sequenciaAtual} anel={p.anel} />
                         </div>
-                        <span className="w-20 text-right font-display font-black text-foreground">{formatar(p.xpPeriodo)} XP</span>
+                        <span className="shrink-0 whitespace-nowrap text-right font-display text-sm font-black text-foreground sm:w-20 sm:text-base">{formatar(p.xpPeriodo)} XP</span>
                         <BotaoAmizade uid={p.uid} nome={p.nome} compacto />
                       </li>
                     );

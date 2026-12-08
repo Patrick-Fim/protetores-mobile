@@ -33,18 +33,19 @@ const ABAS = [
 function LinhaProtetor({ perfil, status, children }) {
   const ring = getRing(perfil?.anel);
   return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-4">
-      <LinkPerfil uid={perfil?.uid} className="flex min-w-0 flex-1 items-center gap-3">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+      {/* basis-56: em tela estreita os botões descem para a linha de baixo em vez de espremer o nome. */}
+      <LinkPerfil uid={perfil?.uid} className="flex min-w-0 flex-1 basis-56 items-center gap-3">
       <Avatar nome={perfil?.nome} anel={perfil?.anel} fotoId={perfil?.avatarId} status={status} moldura={perfil?.moldura} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold text-foreground">{perfil?.nome || 'Carregando...'}</p>
-        <p className="text-xs text-foreground-muted">
+        <p className="line-clamp-2 break-words text-xs text-foreground-muted">
           <span className={ring.text}>Anel {ring.label}</span> · Nível {nivelDe(perfil?.xp).numero} · {perfil?.xp || 0} XP
           {perfil?.cidade ? ` · ${perfil.cidade}` : ''}
         </p>
       </div>
       </LinkPerfil>
-      <div className="flex items-center gap-2">{children}</div>
+      <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
     </li>
   );
 }
