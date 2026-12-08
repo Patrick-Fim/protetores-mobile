@@ -551,12 +551,13 @@ import {
   // figurinha: { imagemId } · gif: GIF do GIPHY { id, url, largura, altura } (ver figurinhas.js e gifs.js).
   export async function enviarMensagem(
     caminho,
-    { texto, imagem, midia = null, figurinha = null, gif = null, resposta = null, encaminhada = false, post = null },
+    { texto, imagem, midia = null, midias = null, figurinha = null, gif = null, resposta = null, encaminhada = false, post = null },
     perfil
   ) {
     const usuario = usuarioAtual();
     const conteudo = String(texto || '').trim();
-    if (!conteudo && !imagem && !midia && !figurinha && !gif && !post) throw new Error('Escreva uma mensagem ou envie uma imagem.');
+    const listaMidias = (midias?.length ? midias : midia ? [midia] : []).slice(0, 4);
+    if (!conteudo && !imagem && !listaMidias.length && !figurinha && !gif && !post) throw new Error('Escreva uma mensagem ou envie uma imagem.');
     if (figurinha && typeof figurinha.imagemId !== 'string') throw new Error('Figurinha inválida.');
     if (gif && !gifValido(gif)) throw new Error('GIF inválido.');
     if (conteudo.length > CHAT.limiteTexto) throw new Error(`A mensagem deve ter no máximo ${CHAT.limiteTexto} caracteres.`);
@@ -571,7 +572,9 @@ import {
       autorAvatarId: perfil?.avatarId || null,
       texto: conteudo,
       imagem: imagem || null,
-      midia: midia || null,
+      // midias: lista (até 4). midia = a primeira, para versões antigas do app.
+      midias: listaMidias,
+      midia: listaMidias[0] || null,
       figurinha: figurinha ? { imagemId: figurinha.imagemId } : null,
       gif: gif ? { id: gif.id || null, url: gif.url, largura: gif.largura || null, altura: gif.altura || null } : null,
       apagada: false,
@@ -585,7 +588,7 @@ import {
   // Apaga a própria mensagem (fica como "Mensagem apagada").
   export async function apagarMensagem(caminho, mensagemId) {
     usuarioAtual();
-    await updateDoc(doc(db, ...caminho, mensagemId), { apagada: true, texto: '', imagem: null, midia: null, figurinha: null, gif: null });
+    await updateDoc(doc(db, ...caminho, mensagemId), { apagada: true, texto: '', imagem: null, midia: null, midias: [], figurinha: null, gif: null });
   }
   
   // ============================ Amigos ============================

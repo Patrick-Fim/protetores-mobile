@@ -55,25 +55,28 @@ export async function escolherDaGaleria() {
 // O <input> precisa estar NA PÁGINA enquanto o seletor está aberto: no iPhone (Safari), um input
 // solto é descartado da memória e o "change" nunca chega — a foto escolhida não era anexada
 // na primeira vez. Também ouvimos "input" e "cancel" para nunca deixar a promessa pendurada.
-export function escolherArquivo(aceita = ACEITA_IMAGEM) {
+// multiplos: devolve uma lista (File[]) em vez de um arquivo só.
+export function escolherArquivo(aceita = ACEITA_IMAGEM, { multiplos = false } = {}) {
   return new Promise((resolver) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = aceita;
+    input.multiple = multiplos;
     input.setAttribute('aria-hidden', 'true');
     input.tabIndex = -1;
     input.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
     document.body.appendChild(input);
 
     let terminou = false;
-    const terminar = (arquivo) => {
+    const terminar = (arquivos) => {
       if (terminou) return;
       terminou = true;
-      resolver(arquivo || null);
+      const lista = [...(arquivos || [])];
+      resolver(multiplos ? lista : lista[0] || null);
       // Remove depois: alguns navegadores ainda leem o input logo após o evento.
       setTimeout(() => input.remove(), 1000);
     };
-    const aoEscolher = () => terminar(input.files?.[0]);
+    const aoEscolher = () => terminar(input.files);
     input.addEventListener('change', aoEscolher);
     input.addEventListener('input', aoEscolher);
     input.addEventListener('cancel', () => terminar(null));
@@ -92,15 +95,16 @@ export function useEscolherFoto(onArquivo, onErro, { videoEGif = false } = {}) {
     if (videoEGif) desbloquearAudio();
     const entregar = async (obter) => {
       try {
-        const arquivo = await obter();
-        if (arquivo) onArquivo(arquivo);
+        const resultado = await obter();
+        // Uma lista (vários vídeos/GIFs) ou um arquivo só.
+        (Array.isArray(resultado) ? resultado : resultado ? [resultado] : []).forEach((arquivo) => onArquivo(arquivo));
       } catch (erro) {
         onErro?.(erro.message || 'Não foi possível abrir o arquivo.');
       }
     };
 
     if (!Capacitor.isNativePlatform()) {
-      return entregar(() => escolherArquivo(videoEGif ? `${ACEITA_IMAGEM},${ACEITA_VIDEO_GIF}` : ACEITA_IMAGEM));
+      return entregar(() => (videoEGif ? escolherArquivo(`${ACEITA_IMAGEM},${ACEITA_VIDEO_GIF}`, { multiplos: true }) : escolherArquivo(ACEITA_IMAGEM)));
     }
 
     mostrarMenu({
@@ -110,7 +114,7 @@ export function useEscolherFoto(onArquivo, onErro, { videoEGif = false } = {}) {
         { text: 'Tirar foto', icon: camera, handler: () => entregar(tirarFoto) },
         { text: 'Escolher da galeria', icon: images, handler: () => entregar(escolherDaGaleria) },
         // O seletor de arquivos entrega o arquivo original (o da galeria transformaria o GIF em foto).
-        ...(videoEGif ? [{ text: 'Vídeo ou GIF', icon: film, handler: () => entregar(() => escolherArquivo(ACEITA_VIDEO_GIF)) }] : []),
+        ...(videoEGif ? [{ text: 'Vídeo ou GIF', icon: film, handler: () => entregar(() => escolherArquivo(ACEITA_VIDEO_GIF, { multiplos: true })) }] : []),
         { text: 'Cancelar', role: 'cancel' },
       ],
     });

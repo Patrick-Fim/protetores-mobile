@@ -6,7 +6,8 @@ import { carregarInfoMidia, carregarMidia, duracaoTexto } from '../lib/midias';
 // midia: { id, tipo: 'video' | 'gif', largura, altura, duracao }
 // - Vídeo: aparece a capa com o botão de play; o arquivo só é baixado ao tocar (economiza a cota).
 // - GIF: baixa sozinho quando aparece na tela.
-export default function MidiaSalva({ midia, className = '', maxAltura = '28rem' }) {
+// quadrado: tile da grade (vários vídeos/GIFs juntos), cortado para preencher.
+export default function MidiaSalva({ midia, className = '', maxAltura = '28rem', quadrado = false, largo = false }) {
   const [info, setInfo] = useState(null);
   const [src, setSrc] = useState(null);
   const [estado, setEstado] = useState('parado'); // parado | baixando | pronto | erro
@@ -54,7 +55,8 @@ export default function MidiaSalva({ midia, className = '', maxAltura = '28rem' 
 
   const largura = midia?.largura || info?.largura;
   const altura = midia?.altura || info?.altura;
-  const proporcao = largura && altura ? `${largura} / ${altura}` : '16 / 9';
+  const proporcao = largo ? '2 / 1' : quadrado ? '1 / 1' : largura && altura ? `${largura} / ${altura}` : '16 / 9';
+  const ajuste = quadrado ? 'object-cover' : 'object-contain';
   const capa = info?.capa;
   const parar = (e) => e.stopPropagation();
 
@@ -63,16 +65,16 @@ export default function MidiaSalva({ midia, className = '', maxAltura = '28rem' 
       ref={caixa}
       onClick={parar}
       className={`relative overflow-hidden bg-black ${className}`}
-      style={{ aspectRatio: proporcao, maxHeight: maxAltura }}
+      style={{ aspectRatio: proporcao, maxHeight: quadrado ? undefined : maxAltura }}
     >
       {ehGif && src ? (
-        <img src={src} alt="GIF" className="h-full w-full object-contain" />
+        <img src={src} alt="GIF" className={`h-full w-full ${ajuste}`} />
       ) : !ehGif && src ? (
         <video ref={video} src={src} poster={capa || undefined} controls playsInline className="h-full w-full object-contain" />
       ) : (
         <>
           {capa ? (
-            <img src={capa} alt="" aria-hidden="true" className="h-full w-full object-contain" />
+            <img src={capa} alt="" aria-hidden="true" className={`h-full w-full ${ajuste}`} />
           ) : (
             <span aria-hidden="true" className="block h-full w-full animate-pulse bg-foreground/10" />
           )}
@@ -102,6 +104,25 @@ export default function MidiaSalva({ midia, className = '', maxAltura = '28rem' 
           ) : null}
         </>
       )}
+    </div>
+  );
+}
+
+// Vários vídeos/GIFs juntos (publicação ou mensagem): 1 = tamanho normal; 2 ou mais = grade 2x2.
+export function GradeMidias({ midias, className = '', maxAltura }) {
+  if (!midias?.length) return null;
+  if (midias.length === 1) return <MidiaSalva midia={midias[0]} maxAltura={maxAltura} className={`w-full ${className}`} />;
+  return (
+    <div className={`grid grid-cols-2 gap-0.5 overflow-hidden ${className}`}>
+      {midias.map((m, i) => (
+        <MidiaSalva
+          key={m.id}
+          midia={m}
+          quadrado
+          largo={midias.length === 3 && i === 0}
+          className={midias.length === 3 && i === 0 ? 'col-span-2' : ''}
+        />
+      ))}
     </div>
   );
 }

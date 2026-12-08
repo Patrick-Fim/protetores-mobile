@@ -4,7 +4,8 @@ import { FaChevronDown, FaShare, FaStar, FaThumbtack, FaCircleCheck, FaRegCircle
 import Avatar from './Avatar';
 import LinkPerfil from './LinkPerfil';
 import ImagemSalva from './ImagemSalva';
-import MidiaSalva from './MidiaSalva';
+import { GradeMidias } from './MidiaSalva';
+import { midiasDe } from '../lib/midias';
 import { useAmigos } from '../context/AmigosContext';
 import { getRing } from '../lib/rings';
 import { resumoReacoes } from '../lib/chat';
@@ -41,7 +42,8 @@ export default function BolhaMensagem({
 }) {
   const { autorNome, autorAnel, texto, imagem, apagada, criadoEm, resposta, encaminhada, editadaEm, fixada } = mensagem;
   const ring = getRing(autorAnel);
-  const midia = !apagada && mensagem.midia?.id ? mensagem.midia : null;
+  const listaMidias = apagada ? [] : midiasDe(mensagem);
+  const midia = listaMidias.length > 0;
   const figurinha = !apagada && mensagem.figurinha?.imagemId ? mensagem.figurinha : null;
   const gif = !apagada && mensagem.gif?.url ? mensagem.gif : null;
   // Figurinha (e GIF sem legenda) aparecem soltos, sem a bolha, como no WhatsApp.
@@ -236,7 +238,7 @@ export default function BolhaMensagem({
             </>
           ) : midia ? (
             <>
-              <MidiaSalva midia={midia} maxAltura="20rem" className="w-full rounded-xl" />
+              <GradeMidias midias={listaMidias} maxAltura="20rem" className="rounded-xl" />
               {texto ? (
                 <div className="px-2 pb-1 pt-1.5">
                   <p className="whitespace-pre-wrap break-words">{texto}</p>

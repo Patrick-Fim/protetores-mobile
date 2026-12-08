@@ -292,7 +292,8 @@ export function useEscolherERecortar(onArquivo, onErro, { proporcoes, redondo = 
   const aoEscolher = useCallback(
     (arquivo) => {
       if (onMidia && ehVideoOuGif(arquivo)) onMidia(arquivo);
-      else setPendente(arquivo);
+      // Várias fotos de uma vez: só a primeira vai para o recorte.
+      else setPendente((atual) => atual || arquivo);
     },
     [onMidia]
   );

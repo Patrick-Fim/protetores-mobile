@@ -22,11 +22,11 @@ export default function NovoPost({ onPublicado, onErro }) {
 
   const restante = FEED.limiteTexto - texto.length;
   const enqueteOk = !opcoes || (texto.trim() && opcoes.filter((o) => o.trim()).length >= 2);
-  const podePublicar = (texto.trim() || imagem || anexo.midia) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
+  const podePublicar = (texto.trim() || imagem || anexo.temMidia) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
 
   const escolherImagem = async (arquivo) => {
     if (!arquivo) return;
-    anexo.remover(); // uma mídia por publicação: foto OU vídeo/GIF
+    anexo.limpar(); // foto OU vídeos/GIFs na mesma publicação
     try {
       setPreparando(true);
       setImagem(await comprimirImagem(arquivo, 'chat'));
@@ -50,19 +50,19 @@ export default function NovoPost({ onPublicado, onErro }) {
   const publicar = async (e) => {
     e.preventDefault();
     if (!podePublicar) return;
-    let midia = null;
+    let midias = [];
     try {
       setEnviando(true);
-      midia = anexo.midia ? await anexo.enviar() : null;
-      const perfilAtualizado = await publicarPost({ texto, imagem, midia, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
+      midias = anexo.temMidia ? await anexo.enviar() : [];
+      const perfilAtualizado = await publicarPost({ texto, imagem, midias, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
       setImagem(null);
-      anexo.remover();
+      anexo.limpar();
       setOpcoes(null);
       onPublicado?.();
     } catch (erro) {
-      if (midia) apagarMidia(midia.id); // não deixa o arquivo enviado sem publicação
+      midias.forEach((m) => apagarMidia(m.id)); // não deixa arquivo enviado sem publicação
       onErro?.(erro.message);
     } finally {
       setEnviando(false);
@@ -153,7 +153,7 @@ export default function NovoPost({ onPublicado, onErro }) {
           <button
             type="button"
             onClick={abrirFoto}
-            disabled={preparando || enviando || anexo.ocupado}
+            disabled={preparando || enviando || anexo.cheio}
             aria-label="Adicionar imagem, vídeo ou GIF"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10"
           >

@@ -220,7 +220,7 @@ export default function Conversa({
       textoRef.current?.focus();
       return;
     }
-    anexo.remover();
+    anexo.limpar(); // foto OU vídeos/GIFs na mesma mensagem
     if (!arquivo.type.startsWith('image/')) {
       setErroEnvio('Envie uma imagem, um vídeo ou um GIF.');
       return;
@@ -243,7 +243,7 @@ export default function Conversa({
   const limparCampo = () => {
     setTexto('');
     setImagem(null);
-    anexo.remover();
+    anexo.limpar();
     if (textoRef.current) {
       textoRef.current.style.height = 'auto';
       textoRef.current.focus();
@@ -264,16 +264,16 @@ export default function Conversa({
         limparCampo();
         return;
       }
-      if (!conteudo && !imagem && !anexo.midia) return;
-      const midia = anexo.midia ? await anexo.enviar() : null;
+      if (!conteudo && !imagem && !anexo.temMidia) return;
+      const midias = anexo.temMidia ? await anexo.enviar() : [];
       try {
         await enviarMensagem(
           caminho,
-          { texto: conteudo, imagem, midia, resposta: respondendo ? resumoResposta(respondendo) : null },
+          { texto: conteudo, imagem, midias, resposta: respondendo ? resumoResposta(respondendo) : null },
           perfil
         );
       } catch (erroMensagem) {
-        if (midia) apagarMidia(midia.id); // não deixa o arquivo enviado sem mensagem
+        midias.forEach((m) => apagarMidia(m.id)); // não deixa arquivo enviado sem mensagem
         throw erroMensagem;
       }
       setRespondendo(null);
@@ -651,14 +651,9 @@ export default function Conversa({
           </div>
         )}
 
-        {!editando && (anexo.midia || anexo.progresso) && (
-          <div className="mb-3 flex items-center gap-3">
+        {!editando && anexo.itens.length > 0 && (
+          <div className="mb-3">
             <PreviaAnexoMidia anexo={anexo} compacto />
-            <p className="text-xs text-foreground-muted">
-              {anexo.progresso
-                ? `${anexo.progresso.rotulo} ${Math.round(anexo.progresso.valor * 100)}%`
-                : `${anexo.midia.tipo === 'gif' ? 'GIF pronto' : 'Vídeo pronto'}. Escreva uma legenda se quiser e envie.`}
-            </p>
           </div>
         )}
 
@@ -743,7 +738,7 @@ export default function Conversa({
               <button
                 type="button"
                 onClick={abrirFoto}
-                disabled={processandoImagem || enviando || anexo.ocupado}
+                disabled={processandoImagem || enviando || anexo.cheio}
                 aria-label="Anexar imagem, vídeo ou GIF"
                 className="flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-foreground-muted transition disabled:opacity-50"
               >
@@ -754,7 +749,7 @@ export default function Conversa({
 
           <button
             type="submit"
-            disabled={enviando || processandoImagem || anexo.ocupado || (!editando && !texto.trim() && !imagem && !anexo.midia)}
+            disabled={enviando || processandoImagem || anexo.ocupado || (!editando && !texto.trim() && !imagem && !anexo.temMidia)}
             aria-label={editando ? 'Salvar edição' : 'Enviar mensagem'}
             className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white shadow-sm transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-950"
           >
