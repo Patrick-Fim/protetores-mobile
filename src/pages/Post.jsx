@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonFooter, IonPage } from '@ionic/react';
-import { FaPaperPlane, FaTrash, FaFlag, FaHeart, FaRegHeart, FaReply, FaXmark } from 'react-icons/fa6';
+import { FaPaperPlane, FaTrash, FaFlag, FaHeart, FaRegHeart, FaReply, FaXmark, FaRegFaceSmile, FaImage } from 'react-icons/fa6';
+import PainelExpressoes from '../components/PainelExpressoes';
+import ImagemSalva from '../components/ImagemSalva';
+import { GradeMidias } from '../components/MidiaSalva';
+import { useAnexoMidia, PreviaAnexoMidia } from '../components/AnexoMidia';
+import { PROPORCOES, useEscolherERecortar } from '../components/RecortarImagem';
+import { comprimirImagem } from '../lib/imagens';
+import { apagarMidia, midiasDe } from '../lib/midias';
+import { escolherArquivo } from '../lib/midia';
 import TextoComTags from '../components/TextoComTags';
 import { useMencoes } from '../components/SugestoesMencao';
 import { handleDe } from '../lib/mencoes';
@@ -31,6 +39,11 @@ export default function Post() {
   const [comentarios, setComentarios] = useState([]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // Anexos do comentário: foto OU vídeos/GIFs; figurinha e GIF do GIPHY vão na hora pelo painel.
+  const [imagem, setImagem] = useState(null);
+  const [preparandoImagem, setPreparandoImagem] = useState(false);
+  const [painelAberto, setPainelAberto] = useState(false);
+  const [abaPainel, setAbaPainel] = useState('emoji');
   const [denunciando, setDenunciando] = useState(null);
   const [revelados, setRevelados] = useState([]);
   const ehAdmin = useEhAdmin(usuario?.uid);
@@ -85,18 +98,67 @@ export default function Post() {
     };
   }, [id]);
 
-  const enviar = async (e) => {
-    e.preventDefault();
-    if (!texto.trim() || enviando) return;
+  const avisarErro = (m) => mostrarAviso('erro', m);
+  const anexo = useAnexoMidia(avisarErro);
+
+  const escolherFoto = async (arquivo) => {
+    anexo.limpar();
     try {
-      setEnviando(true);
-      const respostaA = respondendo
-        ? { id: respondendo.respostaA?.id || respondendo.id, autorUid: respondendo.autorUid, autorNome: respondendo.autorNome }
-        : null;
-      await comentar(id, texto, perfil, post?.autorUid, { respostaA, mencoes: mencoes.mencoes() });
+      setPreparandoImagem(true);
+      setImagem(await comprimirImagem(arquivo, 'chat'));
+    } catch (erro) {
+      avisarErro(erro.message);
+    } finally {
+      setPreparandoImagem(false);
+    }
+  };
+
+  const [abrirFoto, janelaRecorte] = useEscolherERecortar(escolherFoto, avisarErro, {
+    proporcoes: [PROPORCOES.original, PROPORCOES.quadrado, PROPORCOES.retrato, PROPORCOES.paisagem],
+    onMidia: (arquivo) => {
+      setImagem(null);
+      anexo.anexar(arquivo);
+    },
+  });
+
+  const dadosResposta = () =>
+    respondendo ? { id: respondendo.respostaA?.id || respondendo.id, autorUid: respondendo.autorUid, autorNome: respondendo.autorNome } : null;
+
+  // Figurinha ou GIF do GIPHY: vai na hora (junto com o @ da resposta, se houver).
+  const enviarRapido = async (extra) => {
+    try {
+      await comentar(id, texto, perfil, post?.autorUid, { respostaA: dadosResposta(), mencoes: mencoes.mencoes(), ...extra });
       setTexto('');
       setRespondendo(null);
+      setPainelAberto(false);
     } catch (erro) {
+      avisarErro(erro.message);
+    }
+  };
+
+  const abrirPainel = (aba) => {
+    if (painelAberto && abaPainel === aba) return setPainelAberto(false);
+    setAbaPainel(aba);
+    setPainelAberto(true);
+  };
+
+  const podeEnviar = (texto.trim() || imagem || anexo.temMidia) && !enviando && !preparandoImagem && !anexo.ocupado;
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    if (!podeEnviar) return;
+    let midias = [];
+    try {
+      setEnviando(true);
+      midias = anexo.temMidia ? await anexo.enviar() : [];
+      await comentar(id, texto, perfil, post?.autorUid, { respostaA: dadosResposta(), mencoes: mencoes.mencoes(), imagem, midias });
+      setTexto('');
+      setImagem(null);
+      anexo.limpar();
+      setPainelAberto(false);
+      setRespondendo(null);
+    } catch (erro) {
+      midias.forEach((m) => apagarMidia(m.id));
       mostrarAviso('erro', erro.message);
     } finally {
       setEnviando(false);
@@ -141,9 +203,25 @@ export default function Post() {
               Comentário oculto por denúncias. Toque para ver.
             </button>
           ) : (
-            <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-foreground">
-              <TextoComTags texto={c.texto} mencoes={c.mencoes} />
-            </p>
+            <>
+              {c.texto && (
+                <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-foreground">
+                  <TextoComTags texto={c.texto} mencoes={c.mencoes} />
+                </p>
+              )}
+              {c.imagemId && <ImagemSalva id={c.imagemId} alt="Imagem do comentário" className="mt-1.5 max-h-72 max-w-full rounded-xl border border-border object-contain" />}
+              {c.figurinha?.imagemId && <ImagemSalva id={c.figurinha.imagemId} alt="Figurinha" className="mt-1 h-28 w-28 object-contain" />}
+              {c.gif?.url && (
+                <img
+                  src={c.gif.url}
+                  alt="GIF"
+                  loading="lazy"
+                  style={c.gif.largura && c.gif.altura ? { aspectRatio: `${c.gif.largura} / ${c.gif.altura}` } : undefined}
+                  className="mt-1.5 max-h-60 w-56 max-w-full rounded-xl object-cover"
+                />
+              )}
+              <GradeMidias midias={midiasDe(c)} maxAltura="18rem" className="mt-1.5 max-w-xs rounded-xl" />
+            </>
           )}
           <div className="-ml-2 mt-1 flex items-center gap-1 text-xs font-bold text-foreground-muted">
             <button
@@ -254,7 +332,72 @@ export default function Post() {
               </p>
             )}
             {mencoes.painel && <div className="px-3">{mencoes.painel}</div>}
-            <form onSubmit={enviar} className="flex items-end gap-2 px-3 py-2 pb-[max(0.5rem,var(--ion-safe-area-bottom))]">
+            {janelaRecorte}
+            {painelAberto && (
+              <div className="px-3 pt-2">
+                <PainelExpressoes
+                  key={abaPainel}
+                  usuarioUid={usuario.uid}
+                  abaInicial={abaPainel}
+                  onEmoji={(emoji) => setTexto((t) => (t + emoji).slice(0, FEED.limiteComentario))}
+                  onGif={(gif) => enviarRapido({ gif })}
+                  onGifDoCelular={() =>
+                    escolherArquivo('image/gif').then((arquivo) => {
+                      if (!arquivo) return;
+                      setImagem(null);
+                      anexo.anexar(arquivo);
+                    })
+                  }
+                  onFigurinha={(imagemId) => enviarRapido({ figurinha: { imagemId } })}
+                  onErro={avisarErro}
+                  onAviso={(m) => mostrarAviso('sucesso', m)}
+                />
+              </div>
+            )}
+            {(imagem || preparandoImagem) && (
+              <div className="flex items-center gap-3 px-4 pt-2">
+                {imagem ? (
+                  <div className="relative">
+                    <img src={imagem} alt="Imagem do comentário" className="h-16 w-16 rounded-xl border border-border object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setImagem(null)}
+                      aria-label="Remover imagem"
+                      className="absolute -right-2 -top-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-foreground text-xs text-background"
+                    >
+                      <FaXmark aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="h-16 w-16 animate-pulse rounded-xl bg-foreground/10" />
+                )}
+                <p className="text-xs text-foreground-muted">{imagem ? 'Foto pronta.' : 'Preparando a foto...'}</p>
+              </div>
+            )}
+            {anexo.itens.length > 0 && (
+              <div className="px-4 pt-2">
+                <PreviaAnexoMidia anexo={anexo} compacto />
+              </div>
+            )}
+            <form onSubmit={enviar} className="flex items-end gap-1.5 px-3 py-2 pb-[max(0.5rem,var(--ion-safe-area-bottom))]">
+              <button
+                type="button"
+                onClick={() => abrirPainel('emoji')}
+                aria-label="Emojis, GIFs e figurinhas"
+                aria-expanded={painelAberto}
+                className={`flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-lg ${painelAberto ? 'text-primary-text' : 'text-foreground-muted'}`}
+              >
+                <FaRegFaceSmile aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={abrirFoto}
+                disabled={preparandoImagem || enviando || anexo.cheio}
+                aria-label="Anexar foto, vídeo ou GIF"
+                className="flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-lg text-foreground-muted disabled:opacity-50"
+              >
+                <FaImage aria-hidden="true" />
+              </button>
               <label htmlFor="comentario" className="sr-only">Escreva um comentário</label>
               <div className="min-w-0 flex-1">
                 <CampoRevisado
@@ -274,7 +417,7 @@ export default function Post() {
               </div>
               <button
                 type="submit"
-                disabled={!texto.trim() || enviando}
+                disabled={!podeEnviar}
                 aria-label="Enviar comentário"
                 className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white disabled:opacity-40 dark:text-slate-950"
               >

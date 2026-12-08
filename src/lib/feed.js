@@ -23,6 +23,7 @@ import { db } from './firebase';
 import { auth } from './firebaseAuth';
 import { enviarImagem, apagarImagem, ganharXp, enviarMensagem } from './servicos';
 import { apagarMidia, midiasDe } from './midias';
+import { gifValido } from './gifs';
 import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
 import { notificar } from './notificacoes';
@@ -283,10 +284,22 @@ export async function registrarVisualizacao(post) {
 
 // Comenta e atualiza o contador da publicação na mesma gravação.
 // respostaA: { id, autorUid, autorNome } do comentário respondido (as respostas ficam abaixo dele).
-export async function comentar(postId, texto, perfil, autorPost = null, { respostaA = null, mencoes = [] } = {}) {
+// Além do texto, o comentário pode levar: imagem (data URL já comprimida), midias (vídeos/GIFs já
+// enviados), figurinha { imagemId } ou gif do GIPHY { id, url, largura, altura }.
+export async function comentar(
+  postId,
+  texto,
+  perfil,
+  autorPost = null,
+  { respostaA = null, mencoes = [], imagem = null, midias = [], figurinha = null, gif = null } = {}
+) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
-  if (!conteudo) throw new Error('Escreva um comentário.');
+  const temAnexo = Boolean(imagem || midias.length || figurinha || gif);
+  if (!conteudo && !temAnexo) throw new Error('Escreva um comentário.');
+  if (imagem && !FORMATO_DATA_URL.test(imagem)) throw new Error('Imagem inválida.');
+  if (gif && !gifValido(gif)) throw new Error('GIF inválido.');
+  const imagemId = imagem ? await enviarImagem(imagem, 'chat') : null;
   if (conteudo.length > FEED.limiteComentario) {
     throw new Error(`O comentário deve ter no máximo ${FEED.limiteComentario} caracteres.`);
   }
@@ -298,13 +311,18 @@ export async function comentar(postId, texto, perfil, autorPost = null, { respos
     texto: conteudo,
     mencoes: marcados,
     curtidas: [],
+    ...(imagemId ? { imagemId } : {}),
+    ...(midias.length ? { midias: midias.slice(0, 4) } : {}),
+    ...(figurinha ? { figurinha: { imagemId: figurinha.imagemId } } : {}),
+    ...(gif ? { gif: { id: gif.id || null, url: gif.url, largura: gif.largura || null, altura: gif.altura || null } } : {}),
     ...(respostaA ? { respostaA: { id: respostaA.id, autorUid: respostaA.autorUid, autorNome: respostaA.autorNome } } : {}),
     criadoEm: new Date().toISOString(),
   });
   lote.update(doc(db, 'posts', postId), { totalComentarios: increment(1) });
   await lote.commit();
-  notificar(autorPost, 'comentario', { postId, texto: conteudo });
-  if (respostaA && respostaA.autorUid !== autorPost) notificar(respostaA.autorUid, 'resposta', { postId, texto: conteudo });
+  const textoAviso = conteudo || (figurinha ? '🏷️ Figurinha' : gif || midias.some((m) => m.tipo === 'gif') ? '🎞️ GIF' : midias.length ? '🎬 Vídeo' : '📷 Foto');
+  notificar(autorPost, 'comentario', { postId, texto: textoAviso });
+  if (respostaA && respostaA.autorUid !== autorPost) notificar(respostaA.autorUid, 'resposta', { postId, texto: textoAviso });
   avisarMencionados(marcados.filter((m) => m.uid !== autorPost && m.uid !== respostaA?.autorUid), postId, conteudo);
 }
 
@@ -332,6 +350,9 @@ export async function apagarComentario(postId, comentario) {
   lote.delete(doc(db, 'posts', postId, 'comentarios', comentario.id));
   lote.update(doc(db, 'posts', postId), { totalComentarios: increment(-1) });
   await lote.commit();
+  // Apaga também a foto/vídeos do comentário (a figurinha fica: ela é de quem a salvou).
+  if (comentario.imagemId) apagarImagem(comentario.imagemId);
+  midiasDe(comentario).forEach((m) => apagarMidia(m.id));
 }
 
 // "Em alta": curtidas e comentários dos últimos dias pesam mais que publicações antigas.
