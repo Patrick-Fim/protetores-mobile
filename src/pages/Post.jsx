@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { gifValido } from '../lib/gifs';
 import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonFooter, IonPage } from '@ionic/react';
 import { FaPaperPlane, FaTrash, FaFlag, FaHeart, FaRegHeart, FaReply, FaXmark, FaRegFaceSmile, FaImage } from 'react-icons/fa6';
@@ -212,7 +213,7 @@ export default function Post() {
               )}
               {c.imagemId && <ImagemSalva id={c.imagemId} alt="Imagem do comentário" className="mt-1.5 max-h-72 max-w-full rounded-xl border border-border object-contain" />}
               {c.figurinha?.imagemId && <ImagemSalva id={c.figurinha.imagemId} alt="Figurinha" className="mt-1 h-28 w-28 object-contain" />}
-              {c.gif?.url && (
+              {gifValido(c.gif) && (
                 <img
                   src={c.gif.url}
                   alt="GIF"

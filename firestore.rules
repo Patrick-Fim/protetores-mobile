@@ -35,12 +35,44 @@ service cloud.firestore {
         && request.resource.data.denunciadoPor.size() == 0;
     }
 
+    // ---------- Anexos: nada de link de fora ----------
+    // Um link externo no lugar de uma imagem/GIF faria o aparelho de quem abre a conversa
+    // acessar o site de outra pessoa (que veria o IP e o horário). Por isso só aceitamos
+    // GIFs do GIPHY e imagens embutidas (data URL), igual ao que o app envia.
+    function gifOk(dados) {
+      return dados.get('gif', null) == null
+        || (dados.gif is map
+            && dados.gif.url is string
+            && dados.gif.url.size() <= 600
+            && dados.gif.url.matches('https://media[0-9]*[.]giphy[.]com/[A-Za-z0-9_./?&=%-]+'));
+    }
+    function imagemOk(dados) {
+      return dados.get('imagem', null) == null
+        || (dados.imagem is string
+            && dados.imagem.matches('data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+'));
+    }
+    function anexosOk(dados) {
+      return gifOk(dados) && imagemOk(dados)
+        && (dados.get('midias', null) == null || dados.midias.size() <= 4);
+    }
+
+    // XP da semana e do mês (ranking): sobe no máximo 50 por vez, igual ao XP total.
+    // (O app grava só as chaves da semana e do mês atuais.)
+    function xpPeriodoOk(novo, antigo) {
+      return novo is map
+        && novo.size() <= 3
+        && (novo.size() < 1 || novo[novo.keys()[0]] - antigo.get(novo.keys()[0], 0) <= 50)
+        && (novo.size() < 2 || novo[novo.keys()[1]] - antigo.get(novo.keys()[1], 0) <= 50)
+        && (novo.size() < 3 || novo[novo.keys()[2]] - antigo.get(novo.keys()[2], 0) <= 50);
+    }
+
     // ---------- Chat: o que cada um pode alterar numa mensagem ----------
     // Autor: edita/apaga a própria mensagem (sem trocar o autor).
     function autorDaMensagem() {
       return logado()
         && resource.data.autorUid == request.auth.uid
-        && request.resource.data.autorUid == resource.data.autorUid;
+        && request.resource.data.autorUid == resource.data.autorUid
+        && anexosOk(request.resource.data);
     }
     // Qualquer participante: só a própria reação (reacoes.<seu uid>).
     function soMinhaReacao() {
@@ -61,6 +93,10 @@ service cloud.firestore {
       // Cada pessoa só cria e altera o próprio perfil.
       allow create: if logado() && request.auth.uid == uid
         && request.resource.data.get('xp', 0) <= 5
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() <= 60
+        && request.resource.data.get('bio', '').size() <= 160
+        && xpPeriodoOk(request.resource.data.get('xpPorPeriodo', {}), {})
         && !('email' in request.resource.data);
 
       // O XP só pode mudar aos poucos (no máximo +50 por vez), dificultando trapaça.
@@ -73,7 +109,10 @@ service cloud.firestore {
         // Loja: o XP gasto só aumenta e nunca passa do XP ganho.
         && request.resource.data.get('xpGasto', 0) >= resource.data.get('xpGasto', 0)
         && request.resource.data.get('xpGasto', 0) <= request.resource.data.get('xp', 0)
-        && request.resource.data.get('itens', []).size() <= 40;
+        && request.resource.data.get('itens', []).size() <= 40
+        // Ranking semanal/mensal: antes dava para gravar qualquer valor de uma vez.
+        && (!('xpPorPeriodo' in request.resource.data.diff(resource.data).affectedKeys())
+            || xpPeriodoOk(request.resource.data.xpPorPeriodo, resource.data.get('xpPorPeriodo', {})));
     }
 
     // ---------- Missões ----------
@@ -91,6 +130,8 @@ service cloud.firestore {
         || (request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['participantIds', 'participants', 'concluidoPor', 'comprovacoes'])
             && podeEntrarNaMissao()
+            && soEuEntrei()
+            && soEuConclui()
             && soMinhaComprovacao())
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pedidos'])
             && soMeuPedido())
@@ -106,6 +147,30 @@ service cloud.firestore {
           || (acesso == 'anel'
               && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('anel', '') == resource.data.get('ring', ''))
           || (acesso == 'aprovacao' && request.auth.uid in resource.data.get('aprovados', []));
+      }
+
+      // Entrar: só o próprio uid entra na lista (antes dava para tirar ou colocar
+      // outras pessoas), e o contador acompanha a lista.
+      function soEuEntrei() {
+        let mudou = request.resource.data.diff(resource.data).affectedKeys();
+        let antes = resource.data.get('participantIds', []);
+        let depois = request.resource.data.get('participantIds', []);
+        return !mudou.hasAny(['participantIds', 'participants'])
+          || (depois.size() == antes.size() + 1
+              && depois.toSet().difference(antes.toSet()) == [request.auth.uid].toSet()
+              && antes.toSet().difference(depois.toSet()).size() == 0
+              && request.resource.data.get('participants', 0) == depois.size());
+      }
+
+      // Concluir: só o próprio uid, e só quem está participando.
+      function soEuConclui() {
+        let antes = resource.data.get('concluidoPor', []);
+        let depois = request.resource.data.get('concluidoPor', []);
+        return !('concluidoPor' in request.resource.data.diff(resource.data).affectedKeys())
+          || (depois.size() == antes.size() + 1
+              && depois.toSet().difference(antes.toSet()) == [request.auth.uid].toSet()
+              && antes.toSet().difference(depois.toSet()).size() == 0
+              && request.auth.uid in resource.data.get('participantIds', []));
       }
 
       // Foto de comprovação ao concluir: cada um só mexe na própria.
@@ -145,7 +210,9 @@ service cloud.firestore {
         allow read: if ehMembro();
         allow create: if ehMembro()
           && request.resource.data.autorUid == request.auth.uid
-          && request.resource.data.texto.size() <= 1000;
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() <= 1000
+          && anexosOk(request.resource.data);
         allow update: if autorDaMensagem() || (ehMembro() && (soMinhaReacao() || soFixacao()));
       }
     }
@@ -187,7 +254,9 @@ service cloud.firestore {
       allow create: if saoAmigos()
         && !bloqueadoPor(par.split('_')[0] == request.auth.uid ? par.split('_')[1] : par.split('_')[0])
         && request.resource.data.autorUid == request.auth.uid
-        && request.resource.data.texto.size() <= 1000;
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() <= 1000
+        && anexosOk(request.resource.data);
       allow update: if autorDaMensagem() || (saoAmigos() && (soMinhaReacao() || soFixacao()));
     }
 
@@ -200,7 +269,9 @@ service cloud.firestore {
       allow read: if doTime();
       allow create: if doTime()
         && request.resource.data.autorUid == request.auth.uid
-        && request.resource.data.texto.size() <= 1000;
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() <= 1000
+        && anexosOk(request.resource.data);
       allow update: if autorDaMensagem() || (doTime() && (soMinhaReacao() || soFixacao()));
     }
 
@@ -293,11 +364,16 @@ service cloud.firestore {
     }
 
     // ---------- Imagens (foto de perfil, banner, capa) ----------
+    // Leitura só pelo id (quem recebeu o link). Antes qualquer pessoa podia LISTAR a coleção
+    // inteira e baixar todas as fotos, inclusive as enviadas em conversas privadas.
     match /imagens/{imagem} {
-      allow read: if true;
+      allow get: if true;
       allow create: if logado()
         && request.resource.data.donoUid == request.auth.uid
-        && request.resource.data.dados.size() < 900000;
+        && request.resource.data.keys().hasOnly(['dados', 'formato', 'donoUid', 'criadoEm'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 900000
+        && request.resource.data.dados.matches('data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+');
       allow delete: if logado() && (resource.data.donoUid == request.auth.uid || ehAdmin());
     }
 
@@ -305,7 +381,8 @@ service cloud.firestore {
     // O plano gratuito não tem o Storage: o arquivo fica em pedaços de até ~960 KB (base64)
     // em midias/{id}/partes. Máximo de 15 MB por arquivo (22 pedaços; 24 de folga).
     match /midias/{midia} {
-      allow read: if true;
+      // Só pelo id (mesmo motivo das imagens: não dá para listar os vídeos de todo mundo).
+      allow get: if true;
       allow create: if logado()
         && request.resource.data.donoUid == request.auth.uid
         && request.resource.data.tipo in ['video', 'gif']
@@ -329,6 +406,10 @@ service cloud.firestore {
           && request.resource.data.donoUid == request.auth.uid
           && get(/databases/$(database)/documents/midias/$(midia)).data.donoUid == request.auth.uid
           && get(/databases/$(database)/documents/midias/$(midia)).data.completo == false
+          // Pedaços 000, 001, ... até o total declarado (sem encher o banco de pedaços extras).
+          && parte.matches('[0-9]{3}')
+          && int(parte) < get(/databases/$(database)/documents/midias/$(midia)).data.partes
+          && request.resource.data.keys().hasOnly(['dados', 'donoUid'])
           && request.resource.data.dados is string
           && request.resource.data.dados.size() <= 1000000;
         allow delete: if logado() && (resource.data.donoUid == request.auth.uid || ehAdmin());
@@ -347,6 +428,7 @@ service cloud.firestore {
         && request.resource.data.curtidas.size() == 0
         && request.resource.data.totalCurtidas == 0
         && request.resource.data.totalComentarios == 0
+        && anexosOk(request.resource.data)
         // Enquete (opcional): 2 a 4 opções e nenhum voto ao nascer.
         && (!('enquete' in request.resource.data) || (
           request.resource.data.enquete.opcoes.size() >= 2
@@ -405,7 +487,7 @@ service cloud.firestore {
               || request.resource.data.get('midias', []).size() > 0
               || request.resource.data.get('figurinha', null) != null
               || request.resource.data.get('gif', null) != null)
-          && request.resource.data.get('midias', []).size() <= 4
+          && anexosOk(request.resource.data)
           && request.resource.data.texto.size() <= 280
           && request.resource.data.get('curtidas', []).size() == 0;
         // Curtir/descurtir: só o próprio uid entra ou sai da lista.

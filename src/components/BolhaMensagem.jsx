@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { gifValido } from '../lib/gifs';
 import { Link } from 'react-router-dom';
 import { FaChevronDown, FaShare, FaStar, FaThumbtack, FaCircleCheck, FaRegCircle } from 'react-icons/fa6';
 import Avatar from './Avatar';
@@ -40,12 +41,14 @@ export default function BolhaMensagem({
   onAbrirImagem,
   onImagemCarregada,
 }) {
-  const { autorNome, autorAnel, texto, imagem, apagada, criadoEm, resposta, encaminhada, editadaEm, fixada } = mensagem;
+  const { autorNome, autorAnel, texto, apagada, criadoEm, resposta, encaminhada, editadaEm, fixada } = mensagem;
+  // Só imagem embutida e GIF do GIPHY: link de fora (que poderia rastrear quem abre) é ignorado.
+  const imagem = typeof mensagem.imagem === 'string' && mensagem.imagem.startsWith('data:image/') && !mensagem.imagem.startsWith('data:image/svg') ? mensagem.imagem : null;
   const ring = getRing(autorAnel);
   const listaMidias = apagada ? [] : midiasDe(mensagem);
   const midia = listaMidias.length > 0;
   const figurinha = !apagada && mensagem.figurinha?.imagemId ? mensagem.figurinha : null;
-  const gif = !apagada && mensagem.gif?.url ? mensagem.gif : null;
+  const gif = !apagada && gifValido(mensagem.gif) ? mensagem.gif : null;
   // Figurinha (e GIF sem legenda) aparecem soltos, sem a bolha, como no WhatsApp.
   const semBolha = Boolean(figurinha || (gif && !texto)) && !resposta;
   // Vídeo/GIF usam o mesmo visual de bolha da foto.

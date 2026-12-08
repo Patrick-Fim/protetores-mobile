@@ -22,15 +22,8 @@
       name="viewport"
       content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content"
     />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem('theme');
-          var d = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (d) document.documentElement.classList.add('dark');
-        } catch (e) {}
-      })();
-    </script>
+    <!-- Tema escuro antes de desenhar a tela (arquivo à parte: o site bloqueia scripts embutidos). -->
+    <script src="/tema.js"></script>
   </head>
   <body class="bg-background text-foreground antialiased">
     <div id="root">

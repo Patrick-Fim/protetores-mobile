@@ -291,7 +291,11 @@ import {
       cacheImagens.set(
         id,
         getDoc(doc(db, 'imagens', id))
-          .then((snap) => (snap.exists() ? snap.data().dados : null))
+          // Só imagem embutida (data:image/...): um link externo gravado por alguém nunca é carregado.
+          .then((snap) => {
+            const dados = snap.exists() ? snap.data().dados : null;
+            return typeof dados === 'string' && dados.startsWith('data:image/') && !dados.startsWith('data:image/svg') ? dados : null;
+          })
           .catch(() => {
             cacheImagens.delete(id);
             return null;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { gifValido } from '../lib/gifs';
 import { Link, useNavigate } from 'react-router-dom';
 import { FaHeart, FaRegHeart, FaRegComment, FaShareNodes, FaTrash, FaChartSimple, FaFlag, FaEyeSlash, FaBookmark, FaRegBookmark, FaPen } from 'react-icons/fa6';
 import Modal from './Modal';
@@ -230,7 +231,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
         {post.figurinha?.imagemId && (
           <ImagemSalva id={post.figurinha.imagemId} alt="Figurinha" className="mt-2 h-40 w-40 object-contain" />
         )}
-        {post.gif?.url && (
+        {gifValido(post.gif) && (
           <img
             src={post.gif.url}
             alt="GIF"
