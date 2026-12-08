@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonFooter, IonPage } from '@ionic/react';
 import { FaPaperPlane, FaTrash, FaFlag, FaHeart, FaRegHeart, FaReply, FaXmark, FaRegFaceSmile, FaImage } from 'react-icons/fa6';
 import PainelExpressoes from '../components/PainelExpressoes';
+import { TbSticker } from 'react-icons/tb';
 import ImagemSalva from '../components/ImagemSalva';
 import { GradeMidias } from '../components/MidiaSalva';
 import { useAnexoMidia, PreviaAnexoMidia } from '../components/AnexoMidia';
@@ -385,9 +386,17 @@ export default function Post() {
                 onClick={() => abrirPainel('emoji')}
                 aria-label="Emojis, GIFs e figurinhas"
                 aria-expanded={painelAberto}
-                className={`flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-lg ${painelAberto ? 'text-primary-text' : 'text-foreground-muted'}`}
+                className={`flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-lg ${painelAberto && abaPainel === 'emoji' ? 'text-primary-text' : 'text-foreground-muted'}`}
               >
                 <FaRegFaceSmile aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => abrirPainel('figurinha')}
+                aria-label="Figurinhas e GIFs"
+                className={`flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-xl ${painelAberto && abaPainel === 'figurinha' ? 'text-primary-text' : 'text-foreground-muted'}`}
+              >
+                <TbSticker aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -410,7 +419,7 @@ export default function Post() {
                   rows={1}
                   alturaMaxima={112}
                   balaoAcima
-                  placeholder="Escreva um comentário..."
+                  placeholder="Comentário, GIF ou figurinha..."
                   caixaClassName="rounded-2xl border border-border bg-background focus-within:border-primary"
                   className="min-h-10 px-4 py-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
                 />
