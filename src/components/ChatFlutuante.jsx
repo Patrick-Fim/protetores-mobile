@@ -1,13 +1,17 @@
 import { createPortal } from 'react-dom';
 import { raizPortal } from '../lib/portal';
 import { useVoltarAndroid } from '../lib/rotas';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { FaComments, FaXmark, FaArrowLeft, FaUserPlus } from 'react-icons/fa6';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
 import { getRing } from '../lib/rings';
 import Avatar from './Avatar';
 import Conversa from './Conversa';
+import { useDigitando } from '../lib/digitando';
+
+// Telas com campo de texto fixo no rodapé: o balão ficaria em cima do botão de enviar.
+const ROTAS_COM_CAMPO_NO_RODAPE = ['/post'];
 
 const ROTULO_STATUS = { online: 'Online agora', offline: 'Offline', ocupado: 'Não perturbe' };
 
@@ -27,6 +31,9 @@ export default function ChatFlutuante() {
     parCom,
     statusDe,
   } = useAmigos();
+  const digitando = useDigitando();
+  const { pathname } = useLocation();
+  const esconderBalao = !chatAberto && (digitando || ROTAS_COM_CAMPO_NO_RODAPE.includes(pathname));
 
   // Voltar do Android: da conversa volta para a lista; da lista fecha o chat.
   useVoltarAndroid(Boolean(usuario) && chatAberto, () => {
@@ -202,14 +209,14 @@ export default function ChatFlutuante() {
         </section>
       )}
 
-      {/* Balão (fica oculto quando o modal está aberto no mobile para não atrapalhar) */}
+      {/* Balão: oculto com o modal aberto no mobile e sempre que a pessoa está digitando. */}
       <button
         type="button"
         onClick={() => setChatAberto(!chatAberto)}
         aria-label={chatAberto ? 'Fechar conversas' : 'Abrir conversas'}
         aria-expanded={chatAberto}
         className={`fixed bottom-[calc(var(--altura-abas,4.5rem)+0.75rem)] right-4 z-[60] flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-xl text-white shadow-xl shadow-primary/30 transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:bottom-6 sm:right-6 dark:text-slate-950 ${
-          chatAberto ? 'hidden sm:flex' : 'flex'
+          chatAberto ? 'hidden sm:flex' : esconderBalao ? 'hidden' : 'flex'
         }`}
       >
         {chatAberto ? <FaXmark aria-hidden="true" /> : <FaComments aria-hidden="true" />}
