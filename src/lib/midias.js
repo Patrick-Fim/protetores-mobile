@@ -7,7 +7,7 @@
 // "capa" é uma miniatura JPEG pequena: aparece na hora, antes de baixar o vídeo.
 //
 // Para caber na cota gratuita (1 GB guardado e 10 GB de download por mês):
-// - o arquivo final tem no máximo 8 MB e o vídeo no máximo 60 s;
+// - o arquivo final tem no máximo 15 MB e o vídeo no máximo 60 s;
 // - vídeo maior que isso é comprimido no próprio aparelho (480p) antes de enviar;
 // - o vídeo só é baixado quando a pessoa toca para assistir;
 // - o que já foi baixado fica guardado no aparelho (Cache Storage) e não é baixado de novo.
@@ -16,7 +16,7 @@ import { db } from './firebase';
 import { auth } from './firebaseAuth';
 
 export const MIDIA = {
-  limiteBytes: 8 * 1024 * 1024,
+  limiteBytes: 15 * 1024 * 1024,
   duracaoMaxima: 60, // segundos
   tamanhoMaxEntrada: 200 * 1024 * 1024, // vídeo escolhido (antes de comprimir)
   ladoMaximoVideo: 854, // 480p
@@ -144,7 +144,8 @@ function formatoGravacao() {
 }
 
 // Regrava o vídeo em 480p (e corta em 60 s), tocando-o num canvas. Leva o tempo do vídeo.
-async function comprimirVideo(arquivo, video, aoProgresso) {
+// fator < 1: segunda tentativa, menor e com menos qualidade (alguns aparelhos ignoram a taxa pedida).
+async function comprimirVideo(arquivo, video, aoProgresso, fator = 1) {
   const mime = formatoGravacao();
   const canvas = document.createElement('canvas');
   if (!mime || typeof canvas.captureStream !== 'function') {
@@ -152,7 +153,7 @@ async function comprimirVideo(arquivo, video, aoProgresso) {
   }
 
   const duracao = Math.min(video.duration, MIDIA.duracaoMaxima);
-  const escala = Math.min(1, MIDIA.ladoMaximoVideo / Math.max(video.videoWidth, video.videoHeight));
+  const escala = Math.min(1, (MIDIA.ladoMaximoVideo * fator) / Math.max(video.videoWidth, video.videoHeight));
   // Dimensões pares (exigência dos codificadores de vídeo).
   canvas.width = Math.max(2, Math.round((video.videoWidth * escala) / 2) * 2);
   canvas.height = Math.max(2, Math.round((video.videoHeight * escala) / 2) * 2);
@@ -179,7 +180,7 @@ async function comprimirVideo(arquivo, video, aoProgresso) {
   }
 
   // Taxa que garante caber no limite (com folga), até 1,2 Mbps.
-  const bitsDisponiveis = MIDIA.limiteBytes * 8 * 0.85;
+  const bitsDisponiveis = MIDIA.limiteBytes * 8 * 0.85 * fator;
   const audioBps = audio ? 64000 : 0;
   const videoBps = Math.max(150000, Math.min(1200000, Math.floor(bitsDisponiveis / duracao) - audioBps));
 
@@ -228,7 +229,11 @@ async function comprimirVideo(arquivo, video, aoProgresso) {
   const tipoFinal = mime.split(';')[0];
   const blob = new Blob(pedacos, { type: tipoFinal });
   if (!blob.size) throw new Error('Não foi possível processar o vídeo neste aparelho.');
-  if (blob.size > MIDIA.limiteBytes) throw new Error(`Mesmo reduzido, o vídeo ficou com ${mb(blob.size)}. Envie um trecho mais curto.`);
+  if (blob.size > MIDIA.limiteBytes) {
+    const erro = new Error(`Mesmo reduzido, o vídeo ficou com ${mb(blob.size)}. Envie um trecho mais curto.`);
+    erro.grandeDemais = true;
+    throw erro;
+  }
   return { blob, duracao, largura: canvas.width, altura: canvas.height };
 }
 
@@ -271,7 +276,14 @@ export async function prepararMidia(arquivo, aoProgresso) {
     }
 
     aoProgresso?.(0, video.duration > MIDIA.duracaoMaxima ? 'Cortando em 60 s e reduzindo o vídeo...' : 'Reduzindo o vídeo...');
-    const r = await comprimirVideo(arquivo, video, (p) => aoProgresso?.(p));
+    let r;
+    try {
+      r = await comprimirVideo(arquivo, video, (p) => aoProgresso?.(p));
+    } catch (erro) {
+      if (!erro.grandeDemais) throw erro;
+      aoProgresso?.(0, 'Reduzindo mais um pouco...');
+      r = await comprimirVideo(arquivo, video, (p) => aoProgresso?.(p), 0.6);
+    }
     return { blob: r.blob, tipo: 'video', mime: r.blob.type, largura: r.largura, altura: r.altura, duracao: r.duracao, capa, previa: URL.createObjectURL(r.blob) };
   } finally {
     fecharVideo({ video, url });

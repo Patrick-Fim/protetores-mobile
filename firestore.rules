@@ -295,7 +295,7 @@ service cloud.firestore {
 
     // ---------- Vídeos e GIFs (Feed e chat) ----------
     // O plano gratuito não tem o Storage: o arquivo fica em pedaços de até ~960 KB (base64)
-    // em midias/{id}/partes. Máximo de 8 MB por arquivo (12 pedaços; 16 de folga).
+    // em midias/{id}/partes. Máximo de 15 MB por arquivo (22 pedaços; 24 de folga).
     match /midias/{midia} {
       allow read: if true;
       allow create: if logado()
@@ -303,9 +303,9 @@ service cloud.firestore {
         && request.resource.data.tipo in ['video', 'gif']
         && request.resource.data.partes is int
         && request.resource.data.partes >= 1
-        && request.resource.data.partes <= 16
+        && request.resource.data.partes <= 24
         && request.resource.data.tamanho is int
-        && request.resource.data.tamanho <= 8 * 1024 * 1024
+        && request.resource.data.tamanho <= 15 * 1024 * 1024
         && request.resource.data.completo == false
         && (request.resource.data.capa == null || (request.resource.data.capa is string && request.resource.data.capa.size() < 120000));
       // Quem enviou só marca como completo (depois de subir todos os pedaços).
