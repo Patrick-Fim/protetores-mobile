@@ -155,7 +155,9 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
     }
   };
 
-  const acao = 'flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-semibold transition active:scale-95';
+  // Os ícones nunca encolhem; em telas estreitas (ex.: iPhone) o que diminui é o espaçamento.
+  const acao =
+    'flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-1.5 py-1.5 text-sm font-semibold transition active:scale-95 min-[400px]:gap-1.5 min-[400px]:px-2.5 [&>svg]:shrink-0';
 
   if (oculto) {
     return (
@@ -223,7 +225,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
           </button>
         )}
 
-        <footer className="-ml-2.5 mt-1.5 flex items-center gap-1 text-foreground-muted">
+        <footer className="-ml-1.5 mt-1.5 flex min-w-0 items-center gap-0.5 text-foreground-muted min-[400px]:-ml-2.5 min-[400px]:gap-1">
           {completo ? (
             <span className={`${acao} cursor-default`}>
               <FaRegComment aria-hidden="true" /> {post.totalComentarios || 0}
