@@ -227,6 +227,19 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
           </button>
         )}
 
+        {post.figurinha?.imagemId && (
+          <ImagemSalva id={post.figurinha.imagemId} alt="Figurinha" className="mt-2 h-40 w-40 object-contain" />
+        )}
+        {post.gif?.url && (
+          <img
+            src={post.gif.url}
+            alt="GIF"
+            loading="lazy"
+            style={post.gif.largura && post.gif.altura ? { aspectRatio: `${post.gif.largura} / ${post.gif.altura}` } : undefined}
+            className="mt-2.5 max-h-[28rem] w-full rounded-2xl border border-border object-cover"
+          />
+        )}
+
         <GradeMidias
           midias={midiasDe(post)}
           maxAltura={completo ? '70vh' : '28rem'}
@@ -333,7 +346,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
       {denunciando && (
         <span onClick={(e) => e.stopPropagation()}>
           <Denunciar
-            alvo={{ tipo: 'post', id: post.id, autorUid: post.autorUid, resumo: post.texto || (post.midia ? `(${post.midia.tipo === 'gif' ? 'GIF' : 'vídeo'})` : '(imagem)') }}
+            alvo={{ tipo: 'post', id: post.id, autorUid: post.autorUid, resumo: post.texto || (post.figurinha ? '(figurinha)' : post.gif ? '(GIF)' : post.midia ? `(${post.midia.tipo === 'gif' ? 'GIF' : 'vídeo'})` : '(imagem)') }}
             onFechar={() => setDenunciando(false)}
             onEnviada={() => onAviso?.('Denúncia enviada. Obrigado por cuidar da comunidade!')}
             onErro={onErro}

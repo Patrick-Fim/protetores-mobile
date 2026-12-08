@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { raizPortal } from '../lib/portal';
 import { useVoltarAndroid } from '../lib/rotas';
-import { FaPlus, FaXmark, FaTrash, FaEye, FaImage, FaChevronLeft, FaChevronRight, FaPaperPlane } from 'react-icons/fa6';
+import { FaPlus, FaXmark, FaTrash, FaEye, FaImage, FaChevronLeft, FaChevronRight, FaPaperPlane, FaRegFaceSmile } from 'react-icons/fa6';
+import PainelExpressoes from './PainelExpressoes';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
@@ -221,6 +222,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
   const { usuario, perfil } = useAuth();
   const { estadoCom } = useAmigos();
   const [resposta, setResposta] = useState('');
+  const [painelAberto, setPainelAberto] = useState(false);
   const [enviandoResposta, setEnviandoResposta] = useState(false);
   const [reagido, setReagido] = useState(null);
   const [g, setG] = useState(inicio);
@@ -291,13 +293,15 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
     }
   };
 
-  const enviarResposta = async (e) => {
-    e.preventDefault();
-    if (!resposta.trim() || enviandoResposta) return;
+  // extra: { figurinha } ou { gif } vindos do painel (mesmo do chat).
+  const enviarResposta = async (e, extra = {}) => {
+    e?.preventDefault();
+    if ((!resposta.trim() && !extra.figurinha && !extra.gif) || enviandoResposta) return;
     try {
       setEnviandoResposta(true);
-      await responderStory(story, resposta, perfil);
+      await responderStory(story, resposta, perfil, extra);
       setResposta('');
+      setPainelAberto(false);
       setPausado(false);
       setReagido('✉️');
       setTimeout(() => setReagido(null), 900);
@@ -409,7 +413,32 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
               ))}
             </div>
             {estadoCom(story.autorUid) === 'amigos' && (
+              <>
+              {painelAberto && (
+                <div className="mb-2" onClick={(e) => e.stopPropagation()}>
+                  <PainelExpressoes
+                    usuarioUid={usuario.uid}
+                    onEmoji={(emoji) => setResposta((r) => (r + emoji).slice(0, 300))}
+                    onGif={(gif) => enviarResposta(null, { gif })}
+                    onGifDoCelular={() => onErro?.('Para mandar um GIF do celular, responda pela conversa com a pessoa.')}
+                    onFigurinha={(imagemId) => enviarResposta(null, { figurinha: { imagemId } })}
+                    onErro={onErro}
+                  />
+                </div>
+              )}
               <form onSubmit={enviarResposta} className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPainelAberto((v) => !v);
+                    setPausado(true);
+                  }}
+                  aria-label="Emojis, GIFs e figurinhas"
+                  aria-expanded={painelAberto}
+                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/35 text-xl text-white"
+                >
+                  <FaRegFaceSmile aria-hidden="true" />
+                </button>
                 <input
                   value={resposta}
                   onChange={(e) => setResposta(e.target.value)}
@@ -429,6 +458,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
                   <FaPaperPlane aria-hidden="true" />
                 </button>
               </form>
+              </>
             )}
           </div>
         )}

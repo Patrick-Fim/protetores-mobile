@@ -195,8 +195,8 @@ export default function BolhaMensagem({
                   <span className="truncate">{mensagem.post.autorNome}</span>
                 </span>
                 {mensagem.post.texto && <span className="mt-1 line-clamp-3 text-[13px] opacity-90">{mensagem.post.texto}</span>}
-                {mensagem.post.midia && (
-                  <span className="mt-1 block text-[12px] opacity-90">{mensagem.post.midia.tipo === 'gif' ? '🎞️ GIF' : '🎬 Vídeo'}</span>
+                {(mensagem.post.midia || mensagem.post.figurinha || mensagem.post.gif) && (
+                  <span className="mt-1 block text-[12px] opacity-90">{mensagem.post.figurinha ? '🏷️ Figurinha' : mensagem.post.gif || mensagem.post.midia?.tipo === 'gif' ? '🎞️ GIF' : '🎬 Vídeo'}</span>
                 )}
                 <span className="mt-1.5 block text-[11px] font-bold opacity-75">📰 Ver publicação no Feed</span>
               </span>

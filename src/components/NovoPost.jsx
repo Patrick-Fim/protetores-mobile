@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { FaImage, FaXmark, FaSquarePollVertical, FaPlus } from 'react-icons/fa6';
+import { FaImage, FaXmark, FaSquarePollVertical, FaPlus, FaRegFaceSmile } from 'react-icons/fa6';
+import PainelExpressoes from './PainelExpressoes';
+import ImagemSalva from './ImagemSalva';
+import { escolherArquivo } from '../lib/midia';
 import Avatar from './Avatar';
 import CampoRevisado from './RevisaoTexto';
 import { useMencoes } from './SugestoesMencao';
@@ -10,23 +13,36 @@ import { apagarMidia } from '../lib/midias';
 import { FEED, publicarPost } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
 
-// Caixa "O que está acontecendo?" do topo do feed: texto, foto/vídeo/GIF e botão de publicar.
+// Caixa "O que está acontecendo?" do topo do feed: texto, foto/vídeo/GIF, figurinha, emojis e botão de publicar.
+// O painel Emoji | GIF | Figurinhas é o mesmo do chat e dos comentários.
 export default function NovoPost({ onPublicado, onErro }) {
-  const { perfil, setPerfil } = useAuth();
+  const { usuario, perfil, setPerfil } = useAuth();
   const [texto, setTexto] = useState('');
   const [imagem, setImagem] = useState(null);
   const [preparando, setPreparando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [opcoes, setOpcoes] = useState(null); // null = sem enquete
   const anexo = useAnexoMidia(onErro);
+  // Figurinha ou GIF do GIPHY escolhidos no painel (um por publicação, no lugar de foto/vídeos).
+  const [figurinha, setFigurinha] = useState(null);
+  const [gif, setGif] = useState(null);
+  const [painelAberto, setPainelAberto] = useState(false);
+
+  // Uma coisa por vez: foto, OU vídeos/GIFs do celular, OU figurinha, OU GIF.
+  const limparAnexos = () => {
+    setImagem(null);
+    anexo.limpar();
+    setFigurinha(null);
+    setGif(null);
+  };
 
   const restante = FEED.limiteTexto - texto.length;
   const enqueteOk = !opcoes || (texto.trim() && opcoes.filter((o) => o.trim()).length >= 2);
-  const podePublicar = (texto.trim() || imagem || anexo.temMidia) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
+  const podePublicar = (texto.trim() || imagem || anexo.temMidia || figurinha || gif) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
 
   const escolherImagem = async (arquivo) => {
     if (!arquivo) return;
-    anexo.limpar(); // foto OU vídeos/GIFs na mesma publicação
+    limparAnexos(); // foto OU vídeos/GIFs OU figurinha/GIF na mesma publicação
     try {
       setPreparando(true);
       setImagem(await comprimirImagem(arquivo, 'chat'));
@@ -41,6 +57,8 @@ export default function NovoPost({ onPublicado, onErro }) {
     proporcoes: [PROPORCOES.original, PROPORCOES.quadrado, PROPORCOES.retrato, PROPORCOES.paisagem],
     onMidia: (arquivo) => {
       setImagem(null);
+      setFigurinha(null);
+      setGif(null);
       anexo.anexar(arquivo);
     },
   });
@@ -54,11 +72,11 @@ export default function NovoPost({ onPublicado, onErro }) {
     try {
       setEnviando(true);
       midias = anexo.temMidia ? await anexo.enviar() : [];
-      const perfilAtualizado = await publicarPost({ texto, imagem, midias, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
+      const perfilAtualizado = await publicarPost({ texto, imagem, midias, figurinha, gif, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
-      setImagem(null);
-      anexo.limpar();
+      limparAnexos();
+      setPainelAberto(false);
       setOpcoes(null);
       onPublicado?.();
     } catch (erro) {
@@ -87,6 +105,55 @@ export default function NovoPost({ onPublicado, onErro }) {
           className="min-h-14 pt-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
         />
         {mencoes.painel}
+
+        {painelAberto && (
+          <div className="mt-2">
+            <PainelExpressoes
+              usuarioUid={usuario?.uid}
+              onEmoji={(emoji) => setTexto((t) => t + emoji)}
+              onGif={(g) => {
+                limparAnexos();
+                setGif(g);
+                setPainelAberto(false);
+              }}
+              onGifDoCelular={() =>
+                escolherArquivo('image/gif').then((arquivo) => {
+                  if (!arquivo) return;
+                  limparAnexos();
+                  anexo.anexar(arquivo);
+                  setPainelAberto(false);
+                })
+              }
+              onFigurinha={(imagemId) => {
+                limparAnexos();
+                setFigurinha({ imagemId });
+                setPainelAberto(false);
+              }}
+              onErro={onErro}
+            />
+          </div>
+        )}
+
+        {(figurinha || gif) && (
+          <div className="relative mt-2 inline-block">
+            {figurinha ? (
+              <ImagemSalva id={figurinha.imagemId} alt="Figurinha escolhida" className="h-32 w-32 object-contain" />
+            ) : (
+              <img src={gif.url} alt="GIF escolhido" className="max-h-48 rounded-2xl border border-border" />
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setFigurinha(null);
+                setGif(null);
+              }}
+              aria-label={figurinha ? 'Remover figurinha' : 'Remover GIF'}
+              className="absolute right-1 top-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white"
+            >
+              <FaXmark aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {opcoes && (
           <div className="mt-2 space-y-2 rounded-2xl border border-border p-3">
@@ -150,6 +217,15 @@ export default function NovoPost({ onPublicado, onErro }) {
         )}
 
         <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
+          <button
+            type="button"
+            onClick={() => setPainelAberto((v) => !v)}
+            aria-label="Emojis, GIFs e figurinhas"
+            aria-expanded={painelAberto}
+            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10 ${painelAberto ? 'bg-primary/15' : ''}`}
+          >
+            <FaRegFaceSmile aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={abrirFoto}

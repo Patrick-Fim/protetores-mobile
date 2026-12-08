@@ -111,14 +111,16 @@ export async function reagirStory(story, emoji) {
 }
 
 // Responder um story: vira mensagem na conversa privada (só entre amigos).
-export async function responderStory(story, texto, perfil) {
+// extra: { figurinha } ou { gif } — resposta com figurinha/GIF (mesmo painel do chat).
+export async function responderStory(story, texto, perfil, extra = {}) {
   const usuario = usuarioAtual();
   const resposta = String(texto || '').trim();
-  if (!resposta) throw new Error('Escreva uma resposta.');
+  const temExtra = Boolean(extra.figurinha || extra.gif);
+  if (!resposta && !temExtra) throw new Error('Escreva uma resposta.');
   const sobre = story.texto ? ` "${story.texto.slice(0, 60)}"` : story.imagemId ? ' (foto)' : '';
   await enviarMensagem(
     ['conversas', idPar(usuario.uid, story.autorUid), 'mensagens'],
-    { texto: `↪️ Respondeu ao seu story${sobre}: ${resposta}`.slice(0, 1000) },
+    { texto: `↪️ Respondeu ao seu story${sobre}${resposta ? `: ${resposta}` : ''}`.slice(0, 1000), ...extra },
     perfil
   );
 }

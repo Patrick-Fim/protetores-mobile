@@ -161,10 +161,11 @@ export function ouvirComentarios(id, aoMudar, aoErrar) {
 
 // Publica um texto e/ou uma imagem (data URL já comprimida) ou vídeo/GIF (já enviado, ver midias.js) e ganha XP.
 // Devolve o perfil atualizado (ou null se o XP não puder ser somado agora).
-export async function publicarPost({ texto, imagem, midias = [], enquete = null, mencoes = [] }, perfil) {
+export async function publicarPost({ texto, imagem, midias = [], figurinha = null, gif = null, enquete = null, mencoes = [] }, perfil) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
-  if (!conteudo && !imagem && !midias.length) throw new Error('Escreva algo ou escolha uma imagem, vídeo ou GIF.');
+  if (gif && !gifValido(gif)) throw new Error('GIF inválido.');
+  if (!conteudo && !imagem && !midias.length && !figurinha && !gif) throw new Error('Escreva algo ou escolha uma imagem, vídeo ou GIF.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
   if (imagem && !FORMATO_DATA_URL.test(imagem)) throw new Error('Imagem inválida.');
   const opcoes = enquete ? enquete.map((o) => String(o || '').trim().slice(0, 60)).filter(Boolean) : null;
@@ -186,6 +187,8 @@ export async function publicarPost({ texto, imagem, midias = [], enquete = null,
     // midias: lista (até 4). midia = a primeira, para versões antigas do app que só leem uma.
     midias: midias.slice(0, 4),
     midia: midias[0] || null,
+    figurinha: figurinha ? { imagemId: figurinha.imagemId } : null,
+    gif: gif ? { id: gif.id || null, url: gif.url, largura: gif.largura || null, altura: gif.altura || null } : null,
     curtidas: [],
     totalCurtidas: 0,
     totalComentarios: 0,
@@ -201,7 +204,7 @@ export async function editarPost(post, texto) {
   const usuario = usuarioAtual();
   if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode editar esta publicação.');
   const conteudo = String(texto || '').trim();
-  if (!conteudo && !post.imagemId && !post.midia && !post.midias?.length) throw new Error('A publicação não pode ficar vazia.');
+  if (!conteudo && !post.imagemId && !post.midia && !post.midias?.length && !post.figurinha && !post.gif) throw new Error('A publicação não pode ficar vazia.');
   if (post.enquete && !conteudo) throw new Error('A enquete precisa de uma pergunta.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
   await updateDoc(doc(db, 'posts', post.id), {
@@ -261,6 +264,8 @@ export const resumoPost = (post) => ({
   imagemId: post.imagemId || null,
   midia: post.midia || null,
   midias: post.midias || null,
+  figurinha: post.figurinha || null,
+  gif: post.gif || null,
 });
 
 // Envia a publicação para uma conversa (amigo ou chat do time).
