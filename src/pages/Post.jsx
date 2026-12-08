@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonFooter, IonPage } from '@ionic/react';
 import { FaPaperPlane, FaTrash, FaFlag, FaHeart, FaRegHeart, FaReply, FaXmark, FaRegFaceSmile, FaImage } from 'react-icons/fa6';
 import PainelExpressoes from '../components/PainelExpressoes';
-import { TbSticker } from 'react-icons/tb';
 import ImagemSalva from '../components/ImagemSalva';
 import { GradeMidias } from '../components/MidiaSalva';
 import { useAnexoMidia, PreviaAnexoMidia } from '../components/AnexoMidia';
@@ -339,7 +338,7 @@ export default function Post() {
               <div className="px-3 pt-2">
                 <PainelExpressoes
                   key={abaPainel}
-                  usuarioUid={usuario.uid}
+                  usuarioUid={usuario?.uid}
                   abaInicial={abaPainel}
                   onEmoji={(emoji) => setTexto((t) => (t + emoji).slice(0, FEED.limiteComentario))}
                   onGif={(gif) => enviarRapido({ gif })}
@@ -381,58 +380,55 @@ export default function Post() {
                 <PreviaAnexoMidia anexo={anexo} compacto />
               </div>
             )}
-            <form onSubmit={enviar} className="flex items-end gap-1.5 px-3 py-2 pb-[max(0.5rem,var(--ion-safe-area-bottom))]">
-              <button
-                type="button"
-                onClick={() => abrirPainel('emoji')}
-                aria-label="Emojis, GIFs e figurinhas"
-                aria-expanded={painelAberto}
-                className={`flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-lg ${painelAberto && abaPainel === 'emoji' ? 'text-primary-text' : 'text-foreground-muted'}`}
-              >
-                <FaRegFaceSmile aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => abrirPainel('figurinha')}
-                aria-label="Figurinhas e GIFs"
-                className={`flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-xl ${painelAberto && abaPainel === 'figurinha' ? 'text-primary-text' : 'text-foreground-muted'}`}
-              >
-                <TbSticker aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={abrirFoto}
-                disabled={preparandoImagem || enviando || anexo.cheio}
-                aria-label="Anexar foto, vídeo ou GIF"
-                className="flex h-10 w-9 shrink-0 cursor-pointer items-center justify-center text-lg text-foreground-muted disabled:opacity-50"
-              >
-                <FaImage aria-hidden="true" />
-              </button>
+            {/* Igual ao chat: um botão só para emoji, GIF e figurinhas (à esquerda, dentro do campo) e o de anexar à direita. */}
+            <form onSubmit={enviar} className="px-3 py-2 pb-[max(0.5rem,var(--ion-safe-area-bottom))]">
               <label htmlFor="comentario" className="sr-only">Escreva um comentário</label>
-              <div className="min-w-0 flex-1">
-                <CampoRevisado
-                  id="comentario"
-                  ref={campoComentario}
-                  value={texto}
-                  onChange={mencoes.aoMudar}
-                  onSelect={mencoes.aoSelecionar}
-                  maxLength={FEED.limiteComentario}
-                  rows={1}
-                  alturaMaxima={112}
-                  balaoAcima
-                  placeholder="Comentário, GIF ou figurinha..."
-                  caixaClassName="rounded-2xl border border-border bg-background focus-within:border-primary"
-                  className="min-h-10 px-4 py-2 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!podeEnviar}
-                aria-label="Enviar comentário"
-                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white disabled:opacity-40 dark:text-slate-950"
-              >
-                <FaPaperPlane aria-hidden="true" />
-              </button>
+              <CampoRevisado
+                id="comentario"
+                ref={campoComentario}
+                value={texto}
+                onChange={mencoes.aoMudar}
+                onSelect={mencoes.aoSelecionar}
+                maxLength={FEED.limiteComentario}
+                rows={1}
+                alturaMaxima={112}
+                balaoAcima
+                placeholder="Comentário"
+                caixaClassName="rounded-2xl border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30"
+                className="min-h-11 py-2.5 pr-1 text-[16px] leading-snug text-foreground placeholder:text-foreground-muted/70"
+                antes={
+                  <button
+                    type="button"
+                    onClick={() => abrirPainel(abaPainel)}
+                    aria-label="Emojis, GIFs e figurinhas"
+                    aria-expanded={painelAberto}
+                    className={`flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-lg transition ${painelAberto ? 'text-primary-text' : 'text-foreground-muted'}`}
+                  >
+                    <FaRegFaceSmile aria-hidden="true" />
+                  </button>
+                }
+                depois={
+                  <button
+                    type="button"
+                    onClick={abrirFoto}
+                    disabled={preparandoImagem || enviando || anexo.cheio}
+                    aria-label="Anexar foto, vídeo ou GIF"
+                    className="flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-foreground-muted transition disabled:opacity-50"
+                  >
+                    <FaImage aria-hidden="true" />
+                  </button>
+                }
+                aoLado={
+                  <button
+                    type="submit"
+                    disabled={!podeEnviar}
+                    aria-label="Enviar comentário"
+                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white shadow-sm transition active:scale-90 disabled:opacity-40 dark:text-slate-950"
+                  >
+                    <FaPaperPlane aria-hidden="true" />
+                  </button>
+                }
+              />
             </form>
             </div>
           ) : (

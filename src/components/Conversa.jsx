@@ -27,7 +27,6 @@ import { useAutores } from '../lib/autores';
 import { comprimirImagem } from '../lib/imagens';
 import { ehVideoOuGif, escolherArquivo } from '../lib/midia';
 import { criarFigurinhaDeDataUrl, figurinhaSalva, salvarFigurinha, useMinhasFigurinhas } from '../lib/figurinhas';
-import { TbSticker } from 'react-icons/tb';
 import { apagarMidia } from '../lib/midias';
 import { useAnexoMidia, PreviaAnexoMidia } from './AnexoMidia';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
@@ -685,7 +684,7 @@ export default function Conversa({
           <div className="flex min-h-11 flex-1 items-end rounded-xl border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
             <button
               type="button"
-              onClick={() => abrirPainel('emoji')}
+              onClick={() => abrirPainel(abaPainel)}
               aria-label="Emojis, GIFs e figurinhas"
               aria-expanded={emojisAbertos}
               className={`flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-lg transition ${emojisAbertos ? 'text-primary-text' : 'text-foreground-muted'}`}
@@ -722,17 +721,6 @@ export default function Conversa({
               onPaste={aoColar}
               className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-2.5 pr-2 text-[15px] text-foreground placeholder:text-foreground-muted/70 focus:outline-none"
             />
-
-            {!editando && (
-              <button
-                type="button"
-                onClick={() => abrirPainel('figurinha')}
-                aria-label="Figurinhas"
-                className={`flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center text-xl transition ${emojisAbertos && abaPainel === 'figurinha' ? 'text-primary-text' : 'text-foreground-muted'}`}
-              >
-                <TbSticker aria-hidden="true" />
-              </button>
-            )}
 
             {!editando && (
               <button

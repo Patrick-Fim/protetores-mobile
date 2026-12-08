@@ -82,9 +82,10 @@ function pedacos(texto, problemas) {
 // (vermelho = ortografia, amarelo = acento/gramática). Tocar na palavra abre as correções.
 // className: fonte e espaçamento do texto (vale para o campo e para o sublinhado, que ficam alinhados).
 // caixaClassName: borda/fundo da caixa em volta. balaoAcima: abre as correções acima da palavra
-// (para campos no rodapé da tela).
+// (para campos no rodapé da tela). antes/depois: botões dentro da caixa, à esquerda e à direita
+// do texto (como no chat). aoLado: algo fora da caixa, à direita (ex.: botão de enviar).
 const CampoRevisado = forwardRef(function CampoRevisado(
-  { value, onChange, className = '', caixaClassName = '', alturaMaxima, balaoAcima = false, onFocus, ...props },
+  { value, onChange, className = '', caixaClassName = '', alturaMaxima, balaoAcima = false, onFocus, antes = null, depois = null, aoLado = null, ...props },
   refExterna
 ) {
   const { problemas, estado, erro, corrigir, ignorar, tentarDeNovo } = useRevisao(value);
@@ -161,7 +162,10 @@ const CampoRevisado = forwardRef(function CampoRevisado(
 
   return (
     <div ref={caixa} className="relative">
-      <div className={`relative ${caixaClassName}`}>
+      <div className="flex items-end gap-2">
+      <div className={`relative flex min-w-0 flex-1 items-end ${caixaClassName}`}>
+        {antes}
+        <div className="relative min-w-0 flex-1">
         {/* Cópia invisível do texto, só para desenhar os sublinhados no lugar certo. */}
         <div
           ref={fundo}
@@ -201,6 +205,10 @@ const CampoRevisado = forwardRef(function CampoRevisado(
           className={`relative block w-full resize-none bg-transparent focus:outline-none ${className}`}
           {...props}
         />
+        </div>
+        {depois}
+      </div>
+      {aoLado}
       </div>
 
       {/* Balão com as correções da palavra tocada */}
