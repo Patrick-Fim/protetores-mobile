@@ -4,6 +4,7 @@ import { FaChevronDown, FaShare, FaStar, FaThumbtack, FaCircleCheck, FaRegCircle
 import Avatar from './Avatar';
 import LinkPerfil from './LinkPerfil';
 import ImagemSalva from './ImagemSalva';
+import MidiaSalva from './MidiaSalva';
 import { useAmigos } from '../context/AmigosContext';
 import { getRing } from '../lib/rings';
 import { resumoReacoes } from '../lib/chat';
@@ -40,7 +41,9 @@ export default function BolhaMensagem({
 }) {
   const { autorNome, autorAnel, texto, imagem, apagada, criadoEm, resposta, encaminhada, editadaEm, fixada } = mensagem;
   const ring = getRing(autorAnel);
-  const temImagem = Boolean(imagem) && !apagada;
+  const midia = !apagada && mensagem.midia?.id ? mensagem.midia : null;
+  // Vídeo/GIF usam o mesmo visual de bolha da foto.
+  const temImagem = (Boolean(imagem) || Boolean(midia)) && !apagada;
   const hora = criadoEm ? formatoHora.format(new Date(criadoEm)) : '';
   const reacoes = apagada ? [] : resumoReacoes(mensagem.reacoes, uidAtual);
   const timer = useRef(null);
@@ -182,6 +185,9 @@ export default function BolhaMensagem({
                   <span className="truncate">{mensagem.post.autorNome}</span>
                 </span>
                 {mensagem.post.texto && <span className="mt-1 line-clamp-3 text-[13px] opacity-90">{mensagem.post.texto}</span>}
+                {mensagem.post.midia && (
+                  <span className="mt-1 block text-[12px] opacity-90">{mensagem.post.midia.tipo === 'gif' ? '🎞️ GIF' : '🎬 Vídeo'}</span>
+                )}
                 <span className="mt-1.5 block text-[11px] font-bold opacity-75">📰 Ver publicação no Feed</span>
               </span>
             </Link>
@@ -191,6 +197,18 @@ export default function BolhaMensagem({
             <>
               <p className="italic opacity-80">Mensagem apagada</p>
               {rodape('mt-1')}
+            </>
+          ) : midia ? (
+            <>
+              <MidiaSalva midia={midia} maxAltura="20rem" className="w-full rounded-xl" />
+              {texto ? (
+                <div className="px-2 pb-1 pt-1.5">
+                  <p className="whitespace-pre-wrap break-words">{texto}</p>
+                  {rodape('mt-0.5')}
+                </div>
+              ) : (
+                <div className="px-2 pb-0.5 pt-1">{rodape('')}</div>
+              )}
             </>
           ) : temImagem ? (
             <>

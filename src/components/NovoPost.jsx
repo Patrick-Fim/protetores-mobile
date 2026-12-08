@@ -4,11 +4,13 @@ import Avatar from './Avatar';
 import CampoRevisado from './RevisaoTexto';
 import { useMencoes } from './SugestoesMencao';
 import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
+import { useAnexoMidia, PreviaAnexoMidia } from './AnexoMidia';
 import { comprimirImagem } from '../lib/imagens';
+import { apagarMidia } from '../lib/midias';
 import { FEED, publicarPost } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
 
-// Caixa "O que está acontecendo?" do topo do feed: texto, foto e botão de publicar.
+// Caixa "O que está acontecendo?" do topo do feed: texto, foto/vídeo/GIF e botão de publicar.
 export default function NovoPost({ onPublicado, onErro }) {
   const { perfil, setPerfil } = useAuth();
   const [texto, setTexto] = useState('');
@@ -16,13 +18,15 @@ export default function NovoPost({ onPublicado, onErro }) {
   const [preparando, setPreparando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [opcoes, setOpcoes] = useState(null); // null = sem enquete
+  const anexo = useAnexoMidia(onErro);
 
   const restante = FEED.limiteTexto - texto.length;
   const enqueteOk = !opcoes || (texto.trim() && opcoes.filter((o) => o.trim()).length >= 2);
-  const podePublicar = (texto.trim() || imagem) && enqueteOk && restante >= 0 && !enviando && !preparando;
+  const podePublicar = (texto.trim() || imagem || anexo.midia) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
 
   const escolherImagem = async (arquivo) => {
     if (!arquivo) return;
+    anexo.remover(); // uma mídia por publicação: foto OU vídeo/GIF
     try {
       setPreparando(true);
       setImagem(await comprimirImagem(arquivo, 'chat'));
@@ -35,6 +39,10 @@ export default function NovoPost({ onPublicado, onErro }) {
 
   const [abrirFoto, janelaRecorte] = useEscolherERecortar(escolherImagem, onErro, {
     proporcoes: [PROPORCOES.original, PROPORCOES.quadrado, PROPORCOES.retrato, PROPORCOES.paisagem],
+    onMidia: (arquivo) => {
+      setImagem(null);
+      anexo.anexar(arquivo);
+    },
   });
 
   const mencoes = useMencoes(texto, setTexto);
@@ -42,15 +50,19 @@ export default function NovoPost({ onPublicado, onErro }) {
   const publicar = async (e) => {
     e.preventDefault();
     if (!podePublicar) return;
+    let midia = null;
     try {
       setEnviando(true);
-      const perfilAtualizado = await publicarPost({ texto, imagem, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
+      midia = anexo.midia ? await anexo.enviar() : null;
+      const perfilAtualizado = await publicarPost({ texto, imagem, midia, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
       setImagem(null);
+      anexo.remover();
       setOpcoes(null);
       onPublicado?.();
     } catch (erro) {
+      if (midia) apagarMidia(midia.id); // não deixa o arquivo enviado sem publicação
       onErro?.(erro.message);
     } finally {
       setEnviando(false);
@@ -115,6 +127,8 @@ export default function NovoPost({ onPublicado, onErro }) {
           </div>
         )}
 
+        <PreviaAnexoMidia anexo={anexo} />
+
         {(imagem || preparando) && (
           <div className="relative mt-2 overflow-hidden rounded-2xl border border-border">
             {imagem ? (
@@ -139,8 +153,8 @@ export default function NovoPost({ onPublicado, onErro }) {
           <button
             type="button"
             onClick={abrirFoto}
-            disabled={preparando || enviando}
-            aria-label="Adicionar imagem"
+            disabled={preparando || enviando || anexo.ocupado}
+            aria-label="Adicionar imagem, vídeo ou GIF"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10"
           >
             <FaImage aria-hidden="true" />

@@ -6,6 +6,7 @@ import CampoRevisado from './RevisaoTexto';
 import { useSalvos, alternarSalvo } from '../lib/salvos';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
+import MidiaSalva from './MidiaSalva';
 import LinkPerfil from './LinkPerfil';
 import TextoComTags from './TextoComTags';
 import Enquete from './Enquete';
@@ -225,6 +226,14 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
           </button>
         )}
 
+        {post.midia?.id && (
+          <MidiaSalva
+            midia={post.midia}
+            maxAltura={completo ? '70vh' : '28rem'}
+            className="mt-2.5 w-full rounded-2xl border border-border"
+          />
+        )}
+
         <footer className="-ml-1.5 mt-1.5 flex min-w-0 items-center gap-0.5 text-foreground-muted min-[400px]:-ml-2.5 min-[400px]:gap-1">
           {completo ? (
             <span className={`${acao} cursor-default`}>
@@ -325,7 +334,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
       {denunciando && (
         <span onClick={(e) => e.stopPropagation()}>
           <Denunciar
-            alvo={{ tipo: 'post', id: post.id, autorUid: post.autorUid, resumo: post.texto || '(imagem)' }}
+            alvo={{ tipo: 'post', id: post.id, autorUid: post.autorUid, resumo: post.texto || (post.midia ? `(${post.midia.tipo === 'gif' ? 'GIF' : 'vídeo'})` : '(imagem)') }}
             onFechar={() => setDenunciando(false)}
             onEnviada={() => onAviso?.('Denúncia enviada. Obrigado por cuidar da comunidade!')}
             onErro={onErro}

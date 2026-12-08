@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { FaXmark, FaCheck, FaMagnifyingGlassMinus, FaMagnifyingGlassPlus, FaRotateRight } from 'react-icons/fa6';
 import { raizPortal } from '../lib/portal';
 import { useVoltarAndroid } from '../lib/rotas';
-import { useEscolherFoto } from '../lib/midia';
+import { ehVideoOuGif, useEscolherFoto } from '../lib/midia';
 
 // Formatos de recorte prontos. valor = largura / altura (null = imagem inteira, sem cortar).
 export const PROPORCOES = {
@@ -286,9 +286,17 @@ export default function RecortarImagem({ arquivo, proporcoes = [PROPORCOES.origi
 
 // Escolher foto (câmera/galeria) e já abrir o recorte.
 // Devolve [abrir, janela]: chame abrir() no botão e coloque {janela} no JSX.
-export function useEscolherERecortar(onArquivo, onErro, { proporcoes, redondo = false } = {}) {
+// Com onMidia, também aceita vídeo e GIF: esses vão direto para onMidia, sem recorte.
+export function useEscolherERecortar(onArquivo, onErro, { proporcoes, redondo = false, onMidia } = {}) {
   const [pendente, setPendente] = useState(null);
-  const abrir = useEscolherFoto(setPendente, onErro);
+  const aoEscolher = useCallback(
+    (arquivo) => {
+      if (onMidia && ehVideoOuGif(arquivo)) onMidia(arquivo);
+      else setPendente(arquivo);
+    },
+    [onMidia]
+  );
+  const abrir = useEscolherFoto(aoEscolher, onErro, { videoEGif: Boolean(onMidia) });
 
   const janela = pendente ? (
     <RecortarImagem
