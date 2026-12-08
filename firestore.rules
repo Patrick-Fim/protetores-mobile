@@ -205,6 +205,14 @@ service cloud.firestore {
     }
 
     // ---------- Publicações salvas (lista privada de cada um) ----------
+    // ---------- Figurinhas do chat (coleção privada de cada um) ----------
+    match /figurinhas/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow write: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ids'])
+        && request.resource.data.ids.size() <= 200;
+    }
+
     match /salvos/{uid} {
       allow read: if logado() && request.auth.uid == uid;
       allow write: if logado() && request.auth.uid == uid

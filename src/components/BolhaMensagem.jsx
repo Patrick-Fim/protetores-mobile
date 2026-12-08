@@ -42,8 +42,12 @@ export default function BolhaMensagem({
   const { autorNome, autorAnel, texto, imagem, apagada, criadoEm, resposta, encaminhada, editadaEm, fixada } = mensagem;
   const ring = getRing(autorAnel);
   const midia = !apagada && mensagem.midia?.id ? mensagem.midia : null;
+  const figurinha = !apagada && mensagem.figurinha?.imagemId ? mensagem.figurinha : null;
+  const gif = !apagada && mensagem.gif?.url ? mensagem.gif : null;
+  // Figurinha (e GIF sem legenda) aparecem soltos, sem a bolha, como no WhatsApp.
+  const semBolha = Boolean(figurinha || (gif && !texto)) && !resposta;
   // Vídeo/GIF usam o mesmo visual de bolha da foto.
-  const temImagem = (Boolean(imagem) || Boolean(midia)) && !apagada;
+  const temImagem = (Boolean(imagem) || Boolean(midia) || Boolean(gif)) && !apagada;
   const hora = criadoEm ? formatoHora.format(new Date(criadoEm)) : '';
   const reacoes = apagada ? [] : resumoReacoes(mensagem.reacoes, uidAtual);
   const timer = useRef(null);
@@ -64,7 +68,7 @@ export default function BolhaMensagem({
   const corBolha = minha
     ? 'bg-bolha-propria text-bolha-propria-texto rounded-br-md'
     : 'bg-bolha-outra text-bolha-outra-texto border border-border rounded-bl-md';
-  const corHora = minha ? 'text-bolha-propria-texto/90' : 'text-foreground-muted';
+  const corHora = semBolha ? 'text-white' : minha ? 'text-bolha-propria-texto/90' : 'text-foreground-muted';
 
   const rodape = (classe = '') => (
     <span className={`flex items-center justify-end gap-1 text-[10px] ${corHora} ${classe}`}>
@@ -119,8 +123,12 @@ export default function BolhaMensagem({
             e.preventDefault();
             onAbrirMenu?.();
           }}
-          className={`relative select-none rounded-2xl text-sm shadow-sm [-webkit-touch-callout:none] ${corBolha} ${
-            temImagem ? 'w-64 max-w-full p-1 sm:w-72' : 'px-3.5 py-2 pr-7'
+          className={`relative select-none rounded-2xl text-sm [-webkit-touch-callout:none] ${
+            semBolha
+              ? figurinha
+                ? 'w-36 sm:w-40'
+                : 'w-56 max-w-full'
+              : `shadow-sm ${corBolha} ${temImagem ? 'w-64 max-w-full p-1 sm:w-72' : 'px-3.5 py-2 pr-7'}`
           }`}
         >
           {/* Setinha do menu (como no WhatsApp) */}
@@ -133,7 +141,7 @@ export default function BolhaMensagem({
               }}
               aria-label="Opções da mensagem"
               className={`absolute right-1 top-1 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[10px] opacity-70 transition group-hover:opacity-100 ${
-                temImagem ? 'bg-slate-950/50 text-white' : ''
+                temImagem || semBolha ? 'bg-slate-950/50 text-white' : ''
               }`}
             >
               <FaChevronDown aria-hidden="true" />
@@ -197,6 +205,34 @@ export default function BolhaMensagem({
             <>
               <p className="italic opacity-80">Mensagem apagada</p>
               {rodape('mt-1')}
+            </>
+          ) : figurinha ? (
+            <>
+              <ImagemSalva id={figurinha.imagemId} alt={`Figurinha enviada por ${autorNome}`} draggable={false} className="block aspect-square w-full object-contain" />
+              <div className="mt-0.5 flex justify-end">
+                <span className="rounded-full bg-slate-950/50 px-1.5 py-0.5 text-white">{rodape('')}</span>
+              </div>
+            </>
+          ) : gif ? (
+            <>
+              <img
+                src={gif.url}
+                alt={`GIF enviado por ${autorNome}`}
+                draggable={false}
+                onLoad={onImagemCarregada}
+                style={gif.largura && gif.altura ? { aspectRatio: `${gif.largura} / ${gif.altura}` } : undefined}
+                className="block max-h-72 w-full rounded-xl object-cover"
+              />
+              {texto ? (
+                <div className="px-2 pb-1 pt-1.5">
+                  <p className="whitespace-pre-wrap break-words">{texto}</p>
+                  {rodape('mt-0.5')}
+                </div>
+              ) : (
+                <div className="mt-0.5 flex justify-end">
+                  <span className="rounded-full bg-slate-950/50 px-1.5 py-0.5 text-white">{rodape('')}</span>
+                </div>
+              )}
             </>
           ) : midia ? (
             <>

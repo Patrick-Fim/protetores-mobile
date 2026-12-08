@@ -6,6 +6,7 @@ export const FORMATOS_IMAGEM = {
     banner: { largura: 1600, altura: 600, limite: 600000, rotulo: 'banner' },
     capa: { largura: 1280, altura: 720, limite: 800000, rotulo: 'capa da missão' },
     chat: { largura: 1280, altura: 1280, limite: 900000, rotulo: 'imagem' },
+    figurinha: { largura: 512, altura: 512, limite: 450000, rotulo: 'figurinha' },
   };
   
   export const TAMANHO_MAX_ARQUIVO = 15 * 1024 * 1024;

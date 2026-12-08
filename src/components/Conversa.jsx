@@ -25,7 +25,9 @@ import { CHAT } from '../lib/missoes';
 import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { useAutores } from '../lib/autores';
 import { comprimirImagem } from '../lib/imagens';
-import { ehVideoOuGif } from '../lib/midia';
+import { ehVideoOuGif, escolherArquivo } from '../lib/midia';
+import { criarFigurinhaDeDataUrl, figurinhaSalva, salvarFigurinha, useMinhasFigurinhas } from '../lib/figurinhas';
+import { TbSticker } from 'react-icons/tb';
 import { apagarMidia } from '../lib/midias';
 import { useAnexoMidia, PreviaAnexoMidia } from './AnexoMidia';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
@@ -41,7 +43,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import BolhaMensagem from './BolhaMensagem';
 import MenuMensagem from './MenuMensagem';
-import SeletorEmoji from './SeletorEmoji';
+import PainelExpressoes from './PainelExpressoes';
 import { EncaminharMensagem, InfoMensagem } from './ModaisMensagem';
 
 const FUSO = 'America/Sao_Paulo';
@@ -108,6 +110,8 @@ export default function Conversa({
   const [favoritas, setFavoritas] = useState(() => lerFavoritas(usuarioUid));
   const [destacada, setDestacada] = useState(null);
   const [emojisAbertos, setEmojisAbertos] = useState(false);
+  const [abaPainel, setAbaPainel] = useState('emoji'); // aba aberta no painel: emoji | gif | figurinha
+  useMinhasFigurinhas(usuarioUid); // mantém a coleção carregada (menu "Salvar figurinha")
   const [aviso, setAviso] = useState('');
   const [novas, setNovas] = useState(() => new Set());
 
@@ -283,6 +287,24 @@ export default function Conversa({
     }
   };
 
+  // Figurinha ou GIF do GIPHY: vai na hora, como no WhatsApp (o painel continua aberto).
+  const enviarRapido = async (extra) => {
+    try {
+      setErroEnvio('');
+      await enviarMensagem(caminho, { texto: '', ...extra, resposta: respondendo ? resumoResposta(respondendo) : null }, perfil);
+      setRespondendo(null);
+      pertoDoFim.current = true;
+    } catch (err) {
+      setErroEnvio(err.message);
+    }
+  };
+
+  const abrirPainel = (aba) => {
+    if (emojisAbertos && abaPainel === aba) return setEmojisAbertos(false);
+    setAbaPainel(aba);
+    setEmojisAbertos(true);
+  };
+
   // Coloca o emoji onde está o cursor.
   const inserirEmoji = (emoji) => {
     const campo = textoRef.current;
@@ -346,6 +368,22 @@ export default function Conversa({
           mostrarAviso(m.fixada ? 'Mensagem desafixada' : 'Mensagem fixada 📌');
         }),
       favoritar: () => favoritar([m.id]),
+      salvarFigurinha:
+        m.figurinha?.imagemId && !figurinhaSalva(m.figurinha.imagemId)
+          ? () =>
+              executarComAviso(async () => {
+                await salvarFigurinha(m.figurinha.imagemId);
+                mostrarAviso('Figurinha salva');
+              })
+          : null,
+      virarFigurinha: m.imagem
+        ? () =>
+            executarComAviso(async () => {
+              mostrarAviso('Criando figurinha...');
+              await criarFigurinhaDeDataUrl(m.imagem);
+              mostrarAviso('Figurinha criada e salva');
+            })
+        : null,
       editar:
         minha && m.texto
           ? () => {
@@ -568,7 +606,17 @@ export default function Conversa({
       <form onSubmit={enviar} className="relative border-t border-border bg-card p-3">
         {emojisAbertos && (
           <div className="absolute inset-x-3 bottom-full z-30 mb-2">
-            <SeletorEmoji onEscolher={inserirEmoji} />
+            <PainelExpressoes
+              key={abaPainel}
+              usuarioUid={usuarioUid}
+              abaInicial={abaPainel}
+              onEmoji={inserirEmoji}
+              onGif={(gif) => enviarRapido({ gif })}
+              onGifDoCelular={() => escolherArquivo('image/gif').then((arquivo) => arquivo && anexarArquivo(arquivo))}
+              onFigurinha={(imagemId) => enviarRapido({ figurinha: { imagemId } })}
+              onErro={setErroEnvio}
+              onAviso={mostrarAviso}
+            />
           </div>
         )}
 
@@ -642,8 +690,8 @@ export default function Conversa({
           <div className="flex min-h-11 flex-1 items-end rounded-xl border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
             <button
               type="button"
-              onClick={() => setEmojisAbertos((v) => !v)}
-              aria-label="Emojis"
+              onClick={() => abrirPainel('emoji')}
+              aria-label="Emojis, GIFs e figurinhas"
               aria-expanded={emojisAbertos}
               className={`flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-lg transition ${emojisAbertos ? 'text-primary-text' : 'text-foreground-muted'}`}
             >
@@ -679,6 +727,17 @@ export default function Conversa({
               onPaste={aoColar}
               className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-2.5 pr-2 text-[15px] text-foreground placeholder:text-foreground-muted/70 focus:outline-none"
             />
+
+            {!editando && (
+              <button
+                type="button"
+                onClick={() => abrirPainel('figurinha')}
+                aria-label="Figurinhas"
+                className={`flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center text-xl transition ${emojisAbertos && abaPainel === 'figurinha' ? 'text-primary-text' : 'text-foreground-muted'}`}
+              >
+                <TbSticker aria-hidden="true" />
+              </button>
+            )}
 
             {!editando && (
               <button

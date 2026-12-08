@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TbSticker } from 'react-icons/tb';
 import { createPortal } from 'react-dom';
 import { raizPortal } from '../lib/portal';
 import {
@@ -41,6 +42,8 @@ export default function MenuMensagem({ mensagem, minha, minhaReacao, favorita, o
     acoes.encaminhar && { Icon: FaShare, rotulo: 'Encaminhar', acao: acoes.encaminhar },
     acoes.fixar && { Icon: FaThumbtack, rotulo: mensagem.fixada ? 'Desafixar' : 'Fixar', acao: acoes.fixar },
     acoes.favoritar && { Icon: favorita ? FaStar : FaRegStar, rotulo: favorita ? 'Desfavoritar' : 'Favoritar', acao: acoes.favoritar },
+    acoes.salvarFigurinha && { Icon: TbSticker, rotulo: 'Salvar figurinha', acao: acoes.salvarFigurinha },
+    acoes.virarFigurinha && { Icon: TbSticker, rotulo: 'Transformar em figurinha', acao: acoes.virarFigurinha },
     acoes.editar && { Icon: FaPen, rotulo: 'Editar', acao: acoes.editar },
   ].filter(Boolean);
 

@@ -35,12 +35,13 @@ const CATEGORIAS = [
 ];
 
 // Grade de emojis em abas. onEscolher(emoji) é chamado a cada toque.
-export default function SeletorEmoji({ onEscolher, className = '' }) {
+// simples: sem moldura própria (quando fica dentro de outro painel).
+export default function SeletorEmoji({ onEscolher, className = '', simples = false }) {
   const [aba, setAba] = useState(CATEGORIAS[0].id);
   const categoria = CATEGORIAS.find((c) => c.id === aba);
 
   return (
-    <div className={`overflow-hidden rounded-2xl border border-border bg-card shadow-xl animate-scaleUp ${className}`}>
+    <div className={`overflow-hidden ${simples ? '' : 'rounded-2xl border border-border bg-card shadow-xl animate-scaleUp'} ${className}`}>
       <div role="tablist" aria-label="Categorias de emoji" className="flex border-b border-border">
         {CATEGORIAS.map((c) => (
           <button

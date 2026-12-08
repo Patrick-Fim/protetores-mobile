@@ -30,6 +30,7 @@ import {
   import { RINGS } from './rings';
   import { FORMATOS_IMAGEM, FORMATO_DATA_URL } from './imagens';
   import { notificar } from './notificacoes';
+  import { gifValido } from './gifs';
   import { geocodificar } from './geocodificacao';
 
   // Coordenadas do local da missão para o mapa (no máximo 4 s; sem elas, o mapa tenta depois).
@@ -547,10 +548,17 @@ import {
   // extras: { resposta: {id, autorNome, texto, temImagem}, encaminhada: true } (ver lib/chat.js).
   // post: resumo de uma publicação do Feed compartilhada na conversa (ver resumoPost em feed.js).
   // midia: vídeo/GIF já enviado ({ id, tipo, ... }, ver midias.js).
-  export async function enviarMensagem(caminho, { texto, imagem, midia = null, resposta = null, encaminhada = false, post = null }, perfil) {
+  // figurinha: { imagemId } · gif: GIF do GIPHY { id, url, largura, altura } (ver figurinhas.js e gifs.js).
+  export async function enviarMensagem(
+    caminho,
+    { texto, imagem, midia = null, figurinha = null, gif = null, resposta = null, encaminhada = false, post = null },
+    perfil
+  ) {
     const usuario = usuarioAtual();
     const conteudo = String(texto || '').trim();
-    if (!conteudo && !imagem && !midia && !post) throw new Error('Escreva uma mensagem ou envie uma imagem.');
+    if (!conteudo && !imagem && !midia && !figurinha && !gif && !post) throw new Error('Escreva uma mensagem ou envie uma imagem.');
+    if (figurinha && typeof figurinha.imagemId !== 'string') throw new Error('Figurinha inválida.');
+    if (gif && !gifValido(gif)) throw new Error('GIF inválido.');
     if (conteudo.length > CHAT.limiteTexto) throw new Error(`A mensagem deve ter no máximo ${CHAT.limiteTexto} caracteres.`);
     if (imagem && (imagem.length > CHAT.limiteImagem || !FORMATO_DATA_URL.test(imagem))) {
       throw new Error('Imagem inválida ou grande demais.');
@@ -564,6 +572,8 @@ import {
       texto: conteudo,
       imagem: imagem || null,
       midia: midia || null,
+      figurinha: figurinha ? { imagemId: figurinha.imagemId } : null,
+      gif: gif ? { id: gif.id || null, url: gif.url, largura: gif.largura || null, altura: gif.altura || null } : null,
       apagada: false,
       resposta: resposta || null,
       encaminhada: Boolean(encaminhada),
@@ -575,7 +585,7 @@ import {
   // Apaga a própria mensagem (fica como "Mensagem apagada").
   export async function apagarMensagem(caminho, mensagemId) {
     usuarioAtual();
-    await updateDoc(doc(db, ...caminho, mensagemId), { apagada: true, texto: '', imagem: null, midia: null });
+    await updateDoc(doc(db, ...caminho, mensagemId), { apagada: true, texto: '', imagem: null, midia: null, figurinha: null, gif: null });
   }
   
   // ============================ Amigos ============================
