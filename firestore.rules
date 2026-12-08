@@ -293,6 +293,40 @@ service cloud.firestore {
       allow delete: if logado() && (resource.data.donoUid == request.auth.uid || ehAdmin());
     }
 
+    // ---------- Vídeos e GIFs (Feed e chat) ----------
+    // O plano gratuito não tem o Storage: o arquivo fica em pedaços de até ~960 KB (base64)
+    // em midias/{id}/partes. Máximo de 8 MB por arquivo (12 pedaços; 16 de folga).
+    match /midias/{midia} {
+      allow read: if true;
+      allow create: if logado()
+        && request.resource.data.donoUid == request.auth.uid
+        && request.resource.data.tipo in ['video', 'gif']
+        && request.resource.data.partes is int
+        && request.resource.data.partes >= 1
+        && request.resource.data.partes <= 16
+        && request.resource.data.tamanho is int
+        && request.resource.data.tamanho <= 8 * 1024 * 1024
+        && request.resource.data.completo == false
+        && (request.resource.data.capa == null || (request.resource.data.capa is string && request.resource.data.capa.size() < 120000));
+      // Quem enviou só marca como completo (depois de subir todos os pedaços).
+      allow update: if logado()
+        && resource.data.donoUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completo'])
+        && request.resource.data.completo == true;
+      allow delete: if logado() && (resource.data.donoUid == request.auth.uid || ehAdmin());
+
+      match /partes/{parte} {
+        allow read: if true;
+        allow create: if logado()
+          && request.resource.data.donoUid == request.auth.uid
+          && get(/databases/$(database)/documents/midias/$(midia)).data.donoUid == request.auth.uid
+          && get(/databases/$(database)/documents/midias/$(midia)).data.completo == false
+          && request.resource.data.dados is string
+          && request.resource.data.dados.size() <= 1000000;
+        allow delete: if logado() && (resource.data.donoUid == request.auth.uid || ehAdmin());
+      }
+    }
+
     // ---------- Feed da comunidade ----------
     match /posts/{postId} {
       allow read: if true;

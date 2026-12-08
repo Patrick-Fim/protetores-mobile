@@ -21,7 +21,7 @@ export async function editarMensagem(caminho, mensagem, novoTexto) {
   const usuario = usuarioAtual();
   if (mensagem.autorUid !== usuario.uid) throw new Error('Só dá para editar as suas mensagens.');
   const texto = String(novoTexto || '').trim();
-  if (!texto && !mensagem.imagem) throw new Error('A mensagem não pode ficar vazia.');
+  if (!texto && !mensagem.imagem && !mensagem.midia) throw new Error('A mensagem não pode ficar vazia.');
   if (texto.length > CHAT.limiteTexto) throw new Error(`A mensagem deve ter no máximo ${CHAT.limiteTexto} caracteres.`);
   if (texto === mensagem.texto) return;
   await updateDoc(refMensagem(caminho, mensagem.id), { texto, editadaEm: new Date().toISOString() });
@@ -50,7 +50,7 @@ export async function fixarMensagem(caminho, mensagem) {
 // Resumo da mensagem respondida, guardado junto com a resposta.
 // Texto curto que representa a mensagem (prévias, respostas, modais).
 export const previaMensagem = (m) =>
-  m?.texto || (m?.post ? `📰 Publicação de ${m.post.autorNome}` : m?.imagem ? '📷 Foto' : '');
+  m?.texto || (m?.post ? `📰 Publicação de ${m.post.autorNome}` : m?.imagem ? '📷 Foto' : m?.midia ? (m.midia.tipo === 'gif' ? '🎞️ GIF' : '🎬 Vídeo') : '');
 
 export function resumoResposta(mensagem) {
   return {
@@ -65,7 +65,7 @@ export function resumoResposta(mensagem) {
 export async function encaminharMensagem(mensagem, caminhoDestino, perfil) {
   await enviarMensagem(
     caminhoDestino,
-    { texto: mensagem.texto || '', imagem: mensagem.imagem || null, post: mensagem.post || null, encaminhada: true },
+    { texto: mensagem.texto || '', imagem: mensagem.imagem || null, midia: mensagem.midia || null, post: mensagem.post || null, encaminhada: true },
     perfil
   );
 }

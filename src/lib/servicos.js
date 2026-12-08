@@ -546,10 +546,11 @@ import {
   // caminho: onde ficam as mensagens, ex.: ['missoes', id, 'mensagens'], ['times', 'fogo', 'mensagens'].
   // extras: { resposta: {id, autorNome, texto, temImagem}, encaminhada: true } (ver lib/chat.js).
   // post: resumo de uma publicação do Feed compartilhada na conversa (ver resumoPost em feed.js).
-  export async function enviarMensagem(caminho, { texto, imagem, resposta = null, encaminhada = false, post = null }, perfil) {
+  // midia: vídeo/GIF já enviado ({ id, tipo, ... }, ver midias.js).
+  export async function enviarMensagem(caminho, { texto, imagem, midia = null, resposta = null, encaminhada = false, post = null }, perfil) {
     const usuario = usuarioAtual();
     const conteudo = String(texto || '').trim();
-    if (!conteudo && !imagem && !post) throw new Error('Escreva uma mensagem ou envie uma imagem.');
+    if (!conteudo && !imagem && !midia && !post) throw new Error('Escreva uma mensagem ou envie uma imagem.');
     if (conteudo.length > CHAT.limiteTexto) throw new Error(`A mensagem deve ter no máximo ${CHAT.limiteTexto} caracteres.`);
     if (imagem && (imagem.length > CHAT.limiteImagem || !FORMATO_DATA_URL.test(imagem))) {
       throw new Error('Imagem inválida ou grande demais.');
@@ -562,6 +563,7 @@ import {
       autorAvatarId: perfil?.avatarId || null,
       texto: conteudo,
       imagem: imagem || null,
+      midia: midia || null,
       apagada: false,
       resposta: resposta || null,
       encaminhada: Boolean(encaminhada),
@@ -573,7 +575,7 @@ import {
   // Apaga a própria mensagem (fica como "Mensagem apagada").
   export async function apagarMensagem(caminho, mensagemId) {
     usuarioAtual();
-    await updateDoc(doc(db, ...caminho, mensagemId), { apagada: true, texto: '', imagem: null });
+    await updateDoc(doc(db, ...caminho, mensagemId), { apagada: true, texto: '', imagem: null, midia: null });
   }
   
   // ============================ Amigos ============================

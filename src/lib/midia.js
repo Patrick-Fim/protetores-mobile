@@ -8,6 +8,7 @@ import { Capacitor } from '@capacitor/core';
 import { Camera, MediaTypeSelection } from '@capacitor/camera';
 import { useIonActionSheet } from '@ionic/react';
 import { camera, images, film } from 'ionicons/icons';
+import { desbloquearAudio } from './midias';
 
 const AJUDA_PERMISSAO =
   'Sem acesso à câmera. Para liberar: Configurações do celular > Apps > Protetores da Terra > Permissões > Câmera.';
@@ -87,6 +88,8 @@ export function useEscolherFoto(onArquivo, onErro, { videoEGif = false } = {}) {
   const [mostrarMenu] = useIonActionSheet();
 
   return useCallback(() => {
+    // Ainda dentro do toque: libera o áudio para a compressão de vídeo manter o som (iPhone).
+    if (videoEGif) desbloquearAudio();
     const entregar = async (obter) => {
       try {
         const arquivo = await obter();

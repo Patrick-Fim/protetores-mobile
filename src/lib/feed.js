@@ -22,6 +22,7 @@ import {
 import { db } from './firebase';
 import { auth } from './firebaseAuth';
 import { enviarImagem, apagarImagem, ganharXp, enviarMensagem } from './servicos';
+import { apagarMidia } from './midias';
 import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
 import { notificar } from './notificacoes';
@@ -157,12 +158,12 @@ export function ouvirComentarios(id, aoMudar, aoErrar) {
   );
 }
 
-// Publica um texto e/ou uma imagem (data URL já comprimida) e ganha XP.
+// Publica um texto e/ou uma imagem (data URL já comprimida) ou vídeo/GIF (já enviado, ver midias.js) e ganha XP.
 // Devolve o perfil atualizado (ou null se o XP não puder ser somado agora).
-export async function publicarPost({ texto, imagem, enquete = null, mencoes = [] }, perfil) {
+export async function publicarPost({ texto, imagem, midia = null, enquete = null, mencoes = [] }, perfil) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
-  if (!conteudo && !imagem) throw new Error('Escreva algo ou escolha uma imagem.');
+  if (!conteudo && !imagem && !midia) throw new Error('Escreva algo ou escolha uma imagem, vídeo ou GIF.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
   if (imagem && !FORMATO_DATA_URL.test(imagem)) throw new Error('Imagem inválida.');
   const opcoes = enquete ? enquete.map((o) => String(o || '').trim().slice(0, 60)).filter(Boolean) : null;
@@ -181,6 +182,7 @@ export async function publicarPost({ texto, imagem, enquete = null, mencoes = []
     mencoes: marcados,
     ...(opcoes ? { enquete: { opcoes: opcoes.slice(0, 4), votos: {} } } : {}),
     imagemId,
+    midia: midia || null,
     curtidas: [],
     totalCurtidas: 0,
     totalComentarios: 0,
@@ -196,7 +198,7 @@ export async function editarPost(post, texto) {
   const usuario = usuarioAtual();
   if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode editar esta publicação.');
   const conteudo = String(texto || '').trim();
-  if (!conteudo && !post.imagemId) throw new Error('A publicação não pode ficar vazia.');
+  if (!conteudo && !post.imagemId && !post.midia) throw new Error('A publicação não pode ficar vazia.');
   if (post.enquete && !conteudo) throw new Error('A enquete precisa de uma pergunta.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
   await updateDoc(doc(db, 'posts', post.id), {
@@ -240,6 +242,7 @@ export async function apagarPost(post) {
   if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode apagar esta publicação.');
   await deleteDoc(doc(db, 'posts', post.id));
   if (post.imagemId) await apagarImagem(post.imagemId);
+  if (post.midia?.id) await apagarMidia(post.midia.id);
   // Apagar devolve o XP ganho ao publicar (evita publicar e apagar só pelo XP).
   return ganharXp(-XP.publicar).catch(() => null);
 }
@@ -253,6 +256,7 @@ export const resumoPost = (post) => ({
   autorAvatarId: post.autorAvatarId || null,
   texto: String(post.texto || '').slice(0, 200),
   imagemId: post.imagemId || null,
+  midia: post.midia || null,
 });
 
 // Envia a publicação para uma conversa (amigo ou chat do time).
