@@ -42,19 +42,18 @@ function usuarioAtual() {
 function abrirVideo(arquivo) {
   return new Promise((resolver, rejeitar) => {
     const url = URL.createObjectURL(arquivo);
-    const video = document.createElement('video');
+    const video = videoLiberado || criarVideoEscondido();
     video.preload = 'auto';
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('muted', '');
-    video.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none;';
-    document.body.appendChild(video);
+    if (!video.isConnected) document.body.appendChild(video);
 
     let terminou = false;
     const limpar = () => {
-      video.remove();
+      soltarVideo(video);
       URL.revokeObjectURL(url);
     };
     const falhar = (mensagem) => {
@@ -85,11 +84,24 @@ function abrirVideo(arquivo) {
 
 // Fecha o vídeo aberto com abrirVideo.
 function fecharVideo({ video, url }) {
+  soltarVideo(video);
+  URL.revokeObjectURL(url);
+}
+
+// O elemento liberado no toque é reaproveitado (não sai da página); os outros são removidos.
+function soltarVideo(video) {
   video.pause();
+  video.muted = true;
+  video.onended = null;
   video.removeAttribute('src');
   video.load();
-  video.remove();
-  URL.revokeObjectURL(url);
+  if (video !== videoLiberado) video.remove();
+}
+
+function criarVideoEscondido() {
+  const video = document.createElement('video');
+  video.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none;';
+  return video;
 }
 
 // Miniatura JPEG pequena (até ~40 KB) de uma imagem ou quadro de vídeo.
@@ -123,18 +135,74 @@ async function capaDoVideo(video) {
   return miniatura(video, video.videoWidth, video.videoHeight);
 }
 
-// O iPhone só deixa processar áudio se o AudioContext for ligado durante um toque.
-// desbloquearAudio() é chamado no toque do botão de anexar; a compressão usa o mesmo contexto depois.
+// SOM NA COMPRESSÃO
+// O iPhone só deixa (1) ligar o AudioContext e (2) tocar um vídeo COM som se isso começar
+// durante um toque da pessoa. desbloquearAudio() roda no toque do botão de anexar: liga o
+// contexto e "libera" um elemento <video>, que depois é reaproveitado na compressão.
+// O som é tirado do próprio player (createMediaElementSource) e vai só para a gravação,
+// sem sair no alto-falante. (Antes o áudio era lido do arquivo, o que o Safari não faz com
+// vídeos .mov — por isso os vídeos comprimidos no iPhone ficavam mudos.)
 let contextoAudio = null;
+let videoLiberado = null;
+let fonteDoVideo = null; // createMediaElementSource só pode ser chamado uma vez por elemento
+
 export function desbloquearAudio() {
   try {
     const Contexto = window.AudioContext || window.webkitAudioContext;
-    if (!Contexto) return;
-    contextoAudio ??= new Contexto();
-    if (contextoAudio.state !== 'running') contextoAudio.resume().catch(() => {});
+    if (Contexto) {
+      contextoAudio ??= new Contexto();
+      if (contextoAudio.state !== 'running') contextoAudio.resume().catch(() => {});
+    }
   } catch {
     contextoAudio = null;
   }
+  try {
+    if (!videoLiberado) {
+      videoLiberado = criarVideoEscondido();
+      videoLiberado.playsInline = true;
+      videoLiberado.setAttribute('playsinline', '');
+      document.body.appendChild(videoLiberado);
+    }
+    // load() + play() dentro do toque liberam este elemento para tocar com som depois.
+    videoLiberado.load();
+    videoLiberado.play()?.catch(() => {});
+  } catch {
+    // Sem problema: a compressão tenta sem o elemento liberado.
+  }
+}
+
+// Liga o som do vídeo (tocando) a uma trilha que entra na gravação.
+function somDoPlayer(video) {
+  if (!contextoAudio || contextoAudio.state !== 'running') return null;
+  if (!fonteDoVideo || fonteDoVideo.mediaElement !== video) {
+    if (video !== videoLiberado) return null; // elemento novo a cada vez: não dá para ligar de novo
+    fonteDoVideo = contextoAudio.createMediaElementSource(video);
+  }
+  const destino = contextoAudio.createMediaStreamDestination();
+  fonteDoVideo.connect(destino);
+  return { faixas: destino.stream.getAudioTracks(), desligar: () => fonteDoVideo.disconnect(destino) };
+}
+
+// Plano B (Android/Chrome): decodifica a trilha de áudio direto do arquivo.
+async function somDoArquivo(arquivo, duracao) {
+  if (!contextoAudio || contextoAudio.state !== 'running' || arquivo.size > 120 * 1024 * 1024) return null;
+  const buffer = await contextoAudio.decodeAudioData(await arquivo.arrayBuffer());
+  const destino = contextoAudio.createMediaStreamDestination();
+  const fonte = contextoAudio.createBufferSource();
+  fonte.buffer = buffer;
+  fonte.connect(destino);
+  return {
+    faixas: destino.stream.getAudioTracks(),
+    iniciar: () => fonte.start(0, 0, duracao),
+    desligar: () => {
+      try {
+        fonte.stop();
+      } catch {
+        // já parou
+      }
+      fonte.disconnect();
+    },
+  };
 }
 
 // Formato de gravação que funciona aqui (MP4 primeiro: toca em iPhone e Android).
@@ -161,23 +229,22 @@ async function comprimirVideo(arquivo, video, aoProgresso, fator = 1) {
 
   const stream = canvas.captureStream(30);
 
-  // Som: decodifica a trilha de áudio do arquivo e toca junto com a gravação (sem sair no alto-falante).
+  // Som: primeiro do próprio player (funciona no iPhone); se não der, lendo o arquivo.
   let audio = null;
+  if (contextoAudio && contextoAudio.state !== 'running') await contextoAudio.resume().catch(() => {});
   try {
-    const contexto = contextoAudio;
-    if (contexto && contexto.state !== 'running') await contexto.resume().catch(() => {});
-    if (contexto?.state === 'running' && arquivo.size <= 120 * 1024 * 1024) {
-      const buffer = await contexto.decodeAudioData(await arquivo.arrayBuffer());
-      const destino = contexto.createMediaStreamDestination();
-      const fonte = contexto.createBufferSource();
-      fonte.buffer = buffer;
-      fonte.connect(destino);
-      destino.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-      audio = { fonte, destino };
-    }
+    audio = somDoPlayer(video);
   } catch {
-    audio = null; // vídeo sem som ou formato de áudio não suportado: segue só com a imagem
+    audio = null;
   }
+  if (!audio) {
+    try {
+      audio = await somDoArquivo(arquivo, duracao);
+    } catch {
+      audio = null; // vídeo sem som ou formato não suportado: segue só com a imagem
+    }
+  }
+  audio?.faixas.forEach((t) => stream.addTrack(t));
 
   // Taxa que garante caber no limite (com folga), até 1,2 Mbps.
   const bitsDisponiveis = MIDIA.limiteBytes * 8 * 0.85 * fator;
@@ -208,23 +275,31 @@ async function comprimirVideo(arquivo, video, aoProgresso, fator = 1) {
     if (!ativo) return;
     ativo = false;
     video.pause();
-    audio?.fonte.stop();
+    audio?.desligar();
     if (gravador.state !== 'inactive') gravador.stop();
   };
   video.onended = parar;
 
   gravador.start(1000);
-  audio?.fonte.start(0, 0, duracao);
+  audio?.iniciar?.();
+  // Com o som vindo do player, ele precisa tocar sem o mudo (o som vai só para a gravação).
+  video.muted = !audio || Boolean(audio.iniciar);
   try {
     await video.play();
   } catch {
-    parar();
-    throw new Error('Não foi possível processar o vídeo neste aparelho. Tente um vídeo mais curto.');
+    // O navegador não deixou tocar com som: grava mudo em vez de falhar.
+    try {
+      video.muted = true;
+      await video.play();
+    } catch {
+      parar();
+      throw new Error('Não foi possível processar o vídeo neste aparelho. Tente um vídeo mais curto.');
+    }
   }
   desenhar();
   await terminou;
   stream.getTracks().forEach((t) => t.stop());
-  audio?.fonte.disconnect();
+  video.muted = true;
 
   const tipoFinal = mime.split(';')[0];
   const blob = new Blob(pedacos, { type: tipoFinal });
@@ -434,6 +509,9 @@ export function carregarMidia(id) {
   }
   return cacheUrls.get(id);
 }
+
+// Lista de vídeos/GIFs de uma publicação ou mensagem (as antigas só têm "midia").
+export const midiasDe = (item) => (item?.midias?.length ? item.midias : item?.midia?.id ? [item.midia] : []);
 
 export const duracaoTexto = (s) => {
   const total = Math.max(0, Math.round(s || 0));
