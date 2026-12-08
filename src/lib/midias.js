@@ -36,22 +36,60 @@ function usuarioAtual() {
 
 // ============================ Preparar (no aparelho) ============================
 
+// Abre o vídeo escondido na página e espera o primeiro quadro.
+// No iPhone (Safari) um vídeo fora da página, ou que ninguém mandou tocar, NUNCA carrega
+// (o preload é ignorado): por isso ele entra na página e toca mudo por um instante.
 function abrirVideo(arquivo) {
   return new Promise((resolver, rejeitar) => {
     const url = URL.createObjectURL(arquivo);
     const video = document.createElement('video');
     video.preload = 'auto';
     video.muted = true;
+    video.defaultMuted = true;
     video.playsInline = true;
     video.setAttribute('playsinline', '');
-    video.onloadeddata = () => resolver({ video, url });
-    video.onerror = () => {
+    video.setAttribute('muted', '');
+    video.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none;';
+    document.body.appendChild(video);
+
+    let terminou = false;
+    const limpar = () => {
+      video.remove();
       URL.revokeObjectURL(url);
-      rejeitar(new Error('Não foi possível abrir este vídeo. Tente um vídeo em MP4.'));
     };
+    const falhar = (mensagem) => {
+      if (terminou) return;
+      terminou = true;
+      clearTimeout(limite);
+      limpar();
+      rejeitar(new Error(mensagem));
+    };
+    const pronto = () => {
+      if (terminou || video.readyState < 2) return;
+      terminou = true;
+      clearTimeout(limite);
+      video.pause();
+      resolver({ video, url });
+    };
+    const limite = setTimeout(() => falhar('Este vídeo demorou demais para abrir. Tente um vídeo mais curto.'), 20000);
+
+    video.addEventListener('loadeddata', pronto);
+    video.addEventListener('canplay', pronto);
+    video.addEventListener('error', () => falhar('Não foi possível abrir este vídeo. Tente um vídeo em MP4.'));
     video.src = url;
     video.load();
+    // Tocar (mudo) força o carregamento no iPhone; o pause vem logo em seguida.
+    video.play().then(pronto, () => {});
   });
+}
+
+// Fecha o vídeo aberto com abrirVideo.
+function fecharVideo({ video, url }) {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  video.remove();
+  URL.revokeObjectURL(url);
 }
 
 // Miniatura JPEG pequena (até ~40 KB) de uma imagem ou quadro de vídeo.
@@ -236,9 +274,7 @@ export async function prepararMidia(arquivo, aoProgresso) {
     const r = await comprimirVideo(arquivo, video, (p) => aoProgresso?.(p));
     return { blob: r.blob, tipo: 'video', mime: r.blob.type, largura: r.largura, altura: r.altura, duracao: r.duracao, capa, previa: URL.createObjectURL(r.blob) };
   } finally {
-    video.removeAttribute('src');
-    video.load();
-    URL.revokeObjectURL(url);
+    fecharVideo({ video, url });
   }
 }
 
@@ -289,7 +325,10 @@ export async function enviarMidia(preparada, aoProgresso) {
     await updateDoc(ref, { completo: true });
   } catch (erro) {
     apagarMidia(ref.id, partes);
-    throw new Error(erro?.code === 'permission-denied' ? 'Envio de vídeos ainda não liberado no servidor.' : 'Não foi possível enviar o arquivo. Verifique a internet e tente de novo.');
+    console.error('Falha ao enviar mídia', erro);
+    // O código (ex.: permission-denied) ajuda a descobrir o motivo quando alguém relata o erro.
+    const codigo = erro?.code ? ` (${erro.code})` : '';
+    throw new Error(`Não foi possível enviar o arquivo. Verifique a internet e tente de novo.${codigo}`);
   }
 
   // Quem enviou já tem o arquivo: guarda no aparelho para não baixar de novo.
