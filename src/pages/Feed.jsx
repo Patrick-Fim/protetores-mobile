@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   IonContent,
-  IonInfiniteScroll,
-  IonInfiniteScrollContent,
   IonPage,
   IonRefresher,
   IonRefresherContent,
@@ -24,6 +22,37 @@ import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
 
 const POR_PAGINA = 20;
+
+// Fim da lista: quando a pessoa chega perto (uns 800 px antes), pede a próxima parte das publicações.
+// (O IonInfiniteScroll não disparava, e o feed ficava preso nas 20 primeiras.)
+function CarregarMais({ temMais, carregando, onCarregar }) {
+  const marcador = useRef(null);
+  const chamar = useRef(onCarregar);
+  chamar.current = onCarregar;
+
+  useEffect(() => {
+    if (!temMais || carregando || !marcador.current) return undefined;
+    const observador = new IntersectionObserver((entradas) => entradas[0].isIntersecting && chamar.current(), { rootMargin: '800px 0px' });
+    observador.observe(marcador.current);
+    return () => observador.disconnect();
+  }, [temMais, carregando]);
+
+  if (!temMais) return null;
+  return (
+    <div ref={marcador} className="flex justify-center px-4 py-6">
+      {carregando ? (
+        <p className="flex items-center gap-2 text-sm text-foreground-muted" aria-live="polite">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden="true" />
+          Carregando mais publicações...
+        </p>
+      ) : (
+        <button type="button" onClick={onCarregar} className="cursor-pointer rounded-full border border-border px-4 py-2 text-sm font-bold text-primary-text active:scale-95">
+          Carregar mais
+        </button>
+      )}
+    </div>
+  );
+}
 
 const ABAS = [
   { id: 'recentes', rotulo: 'Recentes' },
@@ -50,6 +79,7 @@ export default function Feed() {
   const { amigos, bloqueados } = useAmigos();
   const [quantidade, setQuantidade] = useState(POR_PAGINA);
   const [posts, setPosts] = useState(null);
+  const [carregandoMais, setCarregandoMais] = useState(false);
   const [erro, setErro] = useState('');
   const [aba, setAba] = useState('recentes');
   const [versao, setVersao] = useState(0);
@@ -93,7 +123,10 @@ export default function Feed() {
     setErro('');
     return ouvirFeed(
       quantidade,
-      setPosts,
+      (lista) => {
+        setPosts(lista);
+        setCarregandoMais(false);
+      },
       (falha) => {
         setErro(
           falha?.code === 'permission-denied'
@@ -101,6 +134,7 @@ export default function Feed() {
             : 'Não foi possível carregar o feed. Verifique sua conexão.'
         );
         setPosts((atual) => atual || []);
+        setCarregandoMais(false);
       }
     );
   }, [quantidade, versao]);
@@ -118,7 +152,12 @@ export default function Feed() {
     return [...filtrados].sort((a, b) => pontuacaoPost(b, agora) - pontuacaoPost(a, agora));
   }, [posts, postsTag, tag, busca, aba, amigos, bloqueados, usuario]);
 
-  const temMais = !tag && !busca && posts && posts.length >= quantidade;
+  const temMais = Boolean(!tag && !busca && posts && posts.length >= quantidade);
+  const carregarMais = () => {
+    if (carregandoMais) return;
+    setCarregandoMais(true);
+    setQuantidade((q) => q + POR_PAGINA);
+  };
 
   return (
     <IonPage>
@@ -294,15 +333,10 @@ export default function Feed() {
             ))
           )}
 
-          <IonInfiniteScroll
-            disabled={!temMais}
-            onIonInfinite={(e) => {
-              setQuantidade((q) => q + POR_PAGINA);
-              setTimeout(() => e.target.complete(), 500);
-            }}
-          >
-            <IonInfiniteScrollContent loadingText="Carregando mais..." />
-          </IonInfiniteScroll>
+          <CarregarMais temMais={temMais} carregando={carregandoMais} onCarregar={carregarMais} />
+          {!tag && !busca && posts && posts.length > 0 && !temMais && (
+            <p className="px-4 py-8 text-center text-sm text-foreground-muted">Você chegou ao fim do feed 🌱</p>
+          )}
         </main>
       </IonContent>
 
