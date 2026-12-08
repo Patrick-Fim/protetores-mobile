@@ -1,5 +1,5 @@
-// Fotos: câmera e galeria pedem acesso só quando a pessoa quer usar.
-// - No celular (Capacitor): menu "Tirar foto" / "Escolher da galeria".
+// Fotos, vídeos e GIFs: câmera e galeria pedem acesso só quando a pessoa quer usar.
+// - No celular (Capacitor): menu "Tirar foto" / "Escolher da galeria" (/ "Vídeo ou GIF").
 //   A câmera pede permissão na hora (diálogo do Android). A galeria usa o seletor de fotos
 //   do Android, que só entrega a foto escolhida (não precisa liberar acesso a tudo).
 // - No navegador: o seletor de arquivos de sempre.
@@ -7,12 +7,18 @@ import { useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Camera, MediaTypeSelection } from '@capacitor/camera';
 import { useIonActionSheet } from '@ionic/react';
-import { camera, images } from 'ionicons/icons';
+import { camera, images, film } from 'ionicons/icons';
 
 const AJUDA_PERMISSAO =
   'Sem acesso à câmera. Para liberar: Configurações do celular > Apps > Protetores da Terra > Permissões > Câmera.';
 
+export const ACEITA_IMAGEM = 'image/*';
+export const ACEITA_VIDEO_GIF = 'video/*,image/gif';
+
 const cancelou = (erro) => /cancel/i.test(String(erro?.message || erro));
+
+// Vídeo ou GIF animado: não passam pelo recorte (o recorte transforma tudo em foto parada).
+export const ehVideoOuGif = (arquivo) => Boolean(arquivo?.type?.startsWith('video/') || arquivo?.type === 'image/gif');
 
 async function paraArquivo(caminho, nome) {
   const blob = await (await fetch(caminho)).blob();
@@ -44,20 +50,40 @@ export async function escolherDaGaleria() {
   }
 }
 
-// Navegador: abre o seletor de arquivos.
-function escolherArquivoNoNavegador() {
+// Seletor de arquivos do navegador (também funciona dentro do app: o Android abre o seletor dele).
+// O <input> precisa estar NA PÁGINA enquanto o seletor está aberto: no iPhone (Safari), um input
+// solto é descartado da memória e o "change" nunca chega — a foto escolhida não era anexada
+// na primeira vez. Também ouvimos "input" e "cancel" para nunca deixar a promessa pendurada.
+export function escolherArquivo(aceita = ACEITA_IMAGEM) {
   return new Promise((resolver) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*';
-    input.onchange = () => resolver(input.files?.[0] || null);
+    input.accept = aceita;
+    input.setAttribute('aria-hidden', 'true');
+    input.tabIndex = -1;
+    input.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    document.body.appendChild(input);
+
+    let terminou = false;
+    const terminar = (arquivo) => {
+      if (terminou) return;
+      terminou = true;
+      resolver(arquivo || null);
+      // Remove depois: alguns navegadores ainda leem o input logo após o evento.
+      setTimeout(() => input.remove(), 1000);
+    };
+    const aoEscolher = () => terminar(input.files?.[0]);
+    input.addEventListener('change', aoEscolher);
+    input.addEventListener('input', aoEscolher);
+    input.addEventListener('cancel', () => terminar(null));
     input.click();
   });
 }
 
 // Hook: devolve abrir(), que pergunta câmera ou galeria e entrega um File em onArquivo.
+// Com { videoEGif: true } também oferece escolher um vídeo ou GIF (sem recorte).
 // Erros (ex.: permissão negada) vão para onErro com uma explicação de como liberar.
-export function useEscolherFoto(onArquivo, onErro) {
+export function useEscolherFoto(onArquivo, onErro, { videoEGif = false } = {}) {
   const [mostrarMenu] = useIonActionSheet();
 
   return useCallback(() => {
@@ -66,20 +92,24 @@ export function useEscolherFoto(onArquivo, onErro) {
         const arquivo = await obter();
         if (arquivo) onArquivo(arquivo);
       } catch (erro) {
-        onErro?.(erro.message || 'Não foi possível abrir a imagem.');
+        onErro?.(erro.message || 'Não foi possível abrir o arquivo.');
       }
     };
 
-    if (!Capacitor.isNativePlatform()) return entregar(escolherArquivoNoNavegador);
+    if (!Capacitor.isNativePlatform()) {
+      return entregar(() => escolherArquivo(videoEGif ? `${ACEITA_IMAGEM},${ACEITA_VIDEO_GIF}` : ACEITA_IMAGEM));
+    }
 
     mostrarMenu({
-      header: 'Adicionar foto',
+      header: videoEGif ? 'Adicionar foto, vídeo ou GIF' : 'Adicionar foto',
       subHeader: 'A câmera só é usada quando você escolhe tirar uma foto.',
       buttons: [
         { text: 'Tirar foto', icon: camera, handler: () => entregar(tirarFoto) },
         { text: 'Escolher da galeria', icon: images, handler: () => entregar(escolherDaGaleria) },
+        // O seletor de arquivos entrega o arquivo original (o da galeria transformaria o GIF em foto).
+        ...(videoEGif ? [{ text: 'Vídeo ou GIF', icon: film, handler: () => entregar(() => escolherArquivo(ACEITA_VIDEO_GIF)) }] : []),
         { text: 'Cancelar', role: 'cancel' },
       ],
     });
-  }, [mostrarMenu, onArquivo, onErro]);
+  }, [mostrarMenu, onArquivo, onErro, videoEGif]);
 }
