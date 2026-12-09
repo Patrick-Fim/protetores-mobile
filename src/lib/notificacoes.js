@@ -33,18 +33,25 @@ export const TIPOS_NOTIFICACAO = {
 const caixa = (uid) => collection(db, 'notificacoes', uid, 'itens');
 
 // Envia um aviso para outra pessoa. Nunca quebra a ação principal se falhar.
-// idFixo evita repetir (ex.: curtir, descurtir e curtir de novo gera um aviso só).
-export async function notificar(paraUid, tipo, { postId = null, missaoId = null, texto = '', idFixo = null } = {}) {
+// idFixo: um aviso por ação (ex.: curtir, descurtir e curtir de novo gera um aviso só).
+// As regras conferem o aviso contra a ação real: o id fixo, o post/comentário/missão/story
+// de onde ele veio e o texto, que tem de ser o do próprio conteúdo (por isso vai inteiro).
+export async function notificar(
+  paraUid,
+  tipo,
+  { postId = null, missaoId = null, comentarioId = null, storyId = null, texto = '', idFixo } = {}
+) {
   const eu = auth.currentUser;
-  if (!eu || !paraUid || paraUid === eu.uid || !TIPOS_NOTIFICACAO[tipo]) return;
-  const ref = idFixo ? doc(caixa(paraUid), idFixo) : doc(caixa(paraUid));
+  if (!eu || !paraUid || paraUid === eu.uid || !TIPOS_NOTIFICACAO[tipo] || !idFixo) return;
   try {
-    await setDoc(ref, {
+    await setDoc(doc(caixa(paraUid), idFixo), {
       tipo,
       deUid: eu.uid,
       postId,
       ...(missaoId ? { missaoId } : {}),
-      texto: String(texto || '').slice(0, 120),
+      ...(comentarioId ? { comentarioId } : {}),
+      ...(storyId ? { storyId } : {}),
+      texto: String(texto || ''),
       lida: false,
       criadoEm: new Date().toISOString(),
     });

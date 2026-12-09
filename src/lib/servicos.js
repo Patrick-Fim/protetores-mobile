@@ -634,7 +634,7 @@ import {
   export async function aceitarAmizade(par) {
     const usuario = usuarioAtual();
     await updateDoc(doc(db, 'amizades', par), { status: 'aceita', aceitaEm: new Date().toISOString() });
-    notificar(par.split('_').find((uid) => uid !== usuario.uid), 'aceito');
+    notificar(par.split('_').find((uid) => uid !== usuario.uid), 'aceito', { idFixo: `aceito_${usuario.uid}` });
   }
   
   // Recusa, cancela ou desfaz uma amizade.

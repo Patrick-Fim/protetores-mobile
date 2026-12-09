@@ -148,7 +148,7 @@ export async function removerConteudo(grupo) {
   if (grupo.tipo === 'comentario') {
     const lote = writeBatch(db);
     lote.delete(doc(db, 'posts', grupo.postId, 'comentarios', grupo.alvoId));
-    lote.update(doc(db, 'posts', grupo.postId), { totalComentarios: increment(-1) });
+    lote.update(doc(db, 'posts', grupo.postId), { totalComentarios: increment(-1), comentarioAlterado: grupo.alvoId });
     await lote.commit().catch(() => {});
   }
   await arquivar(grupo);

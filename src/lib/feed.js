@@ -35,8 +35,11 @@ const mencoesValidas = (texto, mencoes) => {
   const handles = new Set([...String(texto || '').matchAll(REGEX_MENCAO)].map((m) => m[1].toLowerCase()));
   return (mencoes || []).filter((m) => handles.has(String(m.handle).toLowerCase())).slice(0, 10);
 };
-const avisarMencionados = (mencoes, postId, texto) =>
-  mencoes.forEach((m) => notificar(m.uid, 'mencao', { postId, texto }));
+// Menção num post: um aviso por post; num comentário: um por comentário.
+const avisarMencionados = (mencoes, postId, texto, comentarioId = null) =>
+  mencoes.forEach((m) =>
+    notificar(m.uid, 'mencao', { postId, comentarioId, texto, idFixo: `mencao_${comentarioId || postId}` })
+  );
 
 export const FEED = {
   limiteTexto: 500,
@@ -311,7 +314,8 @@ export async function comentar(
 
   const marcados = mencoesValidas(conteudo, mencoes);
   const lote = writeBatch(db);
-  lote.set(doc(collection(db, 'posts', postId, 'comentarios')), {
+  const novo = doc(collection(db, 'posts', postId, 'comentarios'));
+  lote.set(novo, {
     ...autorDe(usuario, perfil),
     texto: conteudo,
     mencoes: marcados,
@@ -323,12 +327,17 @@ export async function comentar(
     ...(respostaA ? { respostaA: { id: respostaA.id, autorUid: respostaA.autorUid, autorNome: respostaA.autorNome } } : {}),
     criadoEm: new Date().toISOString(),
   });
-  lote.update(doc(db, 'posts', postId), { totalComentarios: increment(1) });
+  // As regras só aceitam o +1 junto com o comentário que acabou de nascer (comentarioAlterado).
+  lote.update(doc(db, 'posts', postId), { totalComentarios: increment(1), comentarioAlterado: novo.id });
   await lote.commit();
+  // Sem texto, o aviso leva o rótulo do anexo (as regras aceitam só estes rótulos).
   const textoAviso = conteudo || (figurinha ? '🏷️ Figurinha' : gif || midias.some((m) => m.tipo === 'gif') ? '🎞️ GIF' : midias.length ? '🎬 Vídeo' : '📷 Foto');
-  notificar(autorPost, 'comentario', { postId, texto: textoAviso });
-  if (respostaA && respostaA.autorUid !== autorPost) notificar(respostaA.autorUid, 'resposta', { postId, texto: textoAviso });
-  avisarMencionados(marcados.filter((m) => m.uid !== autorPost && m.uid !== respostaA?.autorUid), postId, conteudo);
+  const aviso = { postId, comentarioId: novo.id, texto: textoAviso };
+  notificar(autorPost, 'comentario', { ...aviso, idFixo: `comentario_${novo.id}` });
+  if (respostaA && respostaA.autorUid !== autorPost) {
+    notificar(respostaA.autorUid, 'resposta', { ...aviso, idFixo: `resposta_${novo.id}` });
+  }
+  avisarMencionados(marcados.filter((m) => m.uid !== autorPost && m.uid !== respostaA?.autorUid), postId, conteudo, novo.id);
 }
 
 // Curte ou descurte um comentário (só o próprio uid).
@@ -341,7 +350,8 @@ export async function alternarCurtidaComentario(postId, comentario) {
   if (!curtiu) {
     notificar(comentario.autorUid, 'curtidaComentario', {
       postId,
-      texto: comentario.texto,
+      comentarioId: comentario.id,
+      texto: comentario.texto || '',
       idFixo: `curtidaComentario_${comentario.id}_${usuario.uid}`,
     });
   }
@@ -353,7 +363,7 @@ export async function apagarComentario(postId, comentario) {
   if (comentario.autorUid !== usuario.uid) throw new Error('Só o autor pode apagar este comentário.');
   const lote = writeBatch(db);
   lote.delete(doc(db, 'posts', postId, 'comentarios', comentario.id));
-  lote.update(doc(db, 'posts', postId), { totalComentarios: increment(-1) });
+  lote.update(doc(db, 'posts', postId), { totalComentarios: increment(-1), comentarioAlterado: comentario.id });
   await lote.commit();
   // Apaga também a foto/vídeos do comentário (a figurinha fica: ela é de quem a salvou).
   if (comentario.imagemId) apagarImagem(comentario.imagemId);

@@ -21,12 +21,15 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/bloqueios/$(outro)).data.get('uids', []);
     }
 
-    // Denunciar: entra só o próprio uid na lista denunciadoPor, uma vez.
-    function soMinhaDenuncia() {
+    // Denunciar: entra só o próprio uid na lista denunciadoPor, uma vez, e só depois de
+    // registrar a denúncia em denunciasConteudo (é ela que aparece para a moderação).
+    // Sem isso, 3 contas escondiam qualquer conteúdo sem passar pela fila.
+    function soMinhaDenuncia(tipo, alvoId) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['denunciadoPor'])
         && !(request.auth.uid in resource.data.get('denunciadoPor', []))
         && request.resource.data.denunciadoPor.size() == resource.data.get('denunciadoPor', []).size() + 1
-        && request.resource.data.denunciadoPor.toSet().difference(resource.data.get('denunciadoPor', []).toSet()) == [request.auth.uid].toSet();
+        && request.resource.data.denunciadoPor.toSet().difference(resource.data.get('denunciadoPor', []).toSet()) == [request.auth.uid].toSet()
+        && exists(/databases/$(database)/documents/denunciasConteudo/$(tipo + '_' + alvoId + '_' + request.auth.uid));
     }
     // Moderador: zera as denúncias (conteúdo revisado e mantido).
     function moderadorLimpaDenuncias() {
@@ -307,18 +310,116 @@ service cloud.firestore {
     }
 
     // ---------- Notificações (curtidas, comentários, amizades...) ----------
+    // Um aviso só pode nascer de uma ação que aconteceu de verdade: a regra confere o
+    // documento da ação (a curtida no post, o comentário, o pedido de amizade...), o id é
+    // fixo (um aviso por ação, então não dá para mandar sem parar) e o texto é o do próprio
+    // conteúdo. Antes qualquer conta inventava avisos ("missão aprovada") em massa.
+    function postDe(id) {
+      return get(/databases/$(database)/documents/posts/$(id)).data;
+    }
+    function comentarioDe(postId, id) {
+      return get(/databases/$(database)/documents/posts/$(postId)/comentarios/$(id)).data;
+    }
+    function missaoDe(id) {
+      return get(/databases/$(database)/documents/missoes/$(id)).data;
+    }
+    // Amizade entre dois uids (o id é o par em ordem, igual ao app).
+    function amizadeEntre(a, b) {
+      return get(/databases/$(database)/documents/amizades/$(a < b ? a + '_' + b : b + '_' + a)).data;
+    }
+    // A lista de menções (até 10, como o app grava) tem esse uid?
+    function mencionado(lista, uid) {
+      return (lista.size() > 0 && lista[0].get('uid', '') == uid)
+        || (lista.size() > 1 && lista[1].get('uid', '') == uid)
+        || (lista.size() > 2 && lista[2].get('uid', '') == uid)
+        || (lista.size() > 3 && lista[3].get('uid', '') == uid)
+        || (lista.size() > 4 && lista[4].get('uid', '') == uid)
+        || (lista.size() > 5 && lista[5].get('uid', '') == uid)
+        || (lista.size() > 6 && lista[6].get('uid', '') == uid)
+        || (lista.size() > 7 && lista[7].get('uid', '') == uid)
+        || (lista.size() > 8 && lista[8].get('uid', '') == uid)
+        || (lista.size() > 9 && lista[9].get('uid', '') == uid);
+    }
+    // Texto do aviso de comentário: o texto do comentário ou, sem texto, o rótulo do anexo.
+    function textoDoComentario(c, texto) {
+      return (c.texto != '' && texto == c.texto)
+        || (c.texto == '' && texto in ['🏷️ Figurinha', '🎞️ GIF', '🎬 Vídeo', '📷 Foto']);
+    }
+    function avisoDeAcaoReal(uid, item) {
+      let d = request.resource.data;
+      let eu = request.auth.uid;
+      let tipo = d.tipo;
+      let texto = d.get('texto', '');
+      let comentarioId = d.get('comentarioId', null);
+      return (tipo == 'curtida' && texto == ''
+          && item == 'curtida_' + d.postId + '_' + eu
+          && postDe(d.postId).autorUid == uid && eu in postDe(d.postId).get('curtidas', []))
+        || (tipo == 'voto' && texto == ''
+          && item == 'voto_' + d.postId + '_' + eu
+          && postDe(d.postId).autorUid == uid && eu in postDe(d.postId).get('enquete', {}).get('votos', {}))
+        || (tipo == 'comentario'
+          && item == 'comentario_' + comentarioId
+          && postDe(d.postId).autorUid == uid
+          && comentarioDe(d.postId, comentarioId).autorUid == eu
+          && textoDoComentario(comentarioDe(d.postId, comentarioId), texto))
+        || (tipo == 'resposta'
+          && item == 'resposta_' + comentarioId
+          && comentarioDe(d.postId, comentarioId).autorUid == eu
+          && comentarioDe(d.postId, comentarioId).get('respostaA', {}).get('autorUid', '') == uid
+          && textoDoComentario(comentarioDe(d.postId, comentarioId), texto))
+        || (tipo == 'curtidaComentario'
+          && item == 'curtidaComentario_' + comentarioId + '_' + eu
+          && comentarioDe(d.postId, comentarioId).autorUid == uid
+          && eu in comentarioDe(d.postId, comentarioId).get('curtidas', [])
+          && texto == comentarioDe(d.postId, comentarioId).texto)
+        || (tipo == 'mencao' && comentarioId == null
+          && item == 'mencao_' + d.postId
+          && postDe(d.postId).autorUid == eu
+          && mencionado(postDe(d.postId).get('mencoes', []), uid)
+          && texto == postDe(d.postId).texto)
+        || (tipo == 'mencao' && comentarioId != null
+          && item == 'mencao_' + comentarioId
+          && comentarioDe(d.postId, comentarioId).autorUid == eu
+          && mencionado(comentarioDe(d.postId, comentarioId).get('mencoes', []), uid)
+          && texto == comentarioDe(d.postId, comentarioId).texto)
+        || (tipo == 'pedido' && texto == ''
+          && item == 'pedido_' + eu
+          && amizadeEntre(eu, uid).status == 'pendente'
+          && amizadeEntre(eu, uid).de == eu)
+        || (tipo == 'aceito' && texto == ''
+          && item == 'aceito_' + eu
+          && amizadeEntre(eu, uid).status == 'aceita'
+          && amizadeEntre(eu, uid).para == eu)
+        || (tipo == 'pedidoMissao'
+          && item == 'pedidoMissao_' + d.missaoId + '_' + eu
+          && missaoDe(d.missaoId).creatorUid == uid
+          && eu in missaoDe(d.missaoId).get('pedidos', [])
+          && texto == missaoDe(d.missaoId).get('title', ''))
+        || (tipo == 'missaoAprovada'
+          && item == 'missaoAprovada_' + d.missaoId + '_' + uid
+          && missaoDe(d.missaoId).creatorUid == eu
+          && uid in missaoDe(d.missaoId).get('aprovados', [])
+          && texto == missaoDe(d.missaoId).get('title', ''))
+        || (tipo == 'reacaoStory' && texto != ''
+          && item == 'reacaoStory_' + d.storyId + '_' + eu
+          && get(/databases/$(database)/documents/stories/$(d.storyId)).data.autorUid == uid
+          && get(/databases/$(database)/documents/stories/$(d.storyId)).data.get('reacoes', {}).get(eu, '') == texto);
+    }
+
     match /notificacoes/{uid}/itens/{item} {
       // Só o dono vê, marca como lida e apaga.
       allow read, delete: if logado() && request.auth.uid == uid;
       allow update: if logado() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lida']);
-      // Qualquer protetor avisa outro, sempre em nome próprio.
+      // Avisar outra pessoa: em nome próprio e só de uma ação real (ver avisoDeAcaoReal).
       allow create: if logado() && request.auth.uid != uid
         && !bloqueadoPor(uid)
+        && request.resource.data.keys().hasOnly(['tipo', 'deUid', 'postId', 'missaoId', 'comentarioId', 'storyId', 'texto', 'lida', 'criadoEm'])
         && request.resource.data.deUid == request.auth.uid
-        && request.resource.data.tipo in ['curtida', 'comentario', 'pedido', 'aceito', 'voto', 'story', 'pedidoMissao', 'missaoAprovada', 'mencao', 'resposta', 'curtidaComentario', 'reacaoStory']
         && request.resource.data.lida == false
-        && request.resource.data.get('texto', '').size() <= 120;
+        && request.resource.data.get('texto', '') is string
+        && request.resource.data.get('texto', '').size() <= 500
+        && avisoDeAcaoReal(uid, item);
     }
 
     // ---------- Stories (somem em 24 horas) ----------
@@ -439,6 +540,22 @@ service cloud.firestore {
       // Apagar: o autor ou um moderador.
       allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin());
 
+      // Contador de comentários: sobe 1 só no mesmo lote em que o comentário "comentarioAlterado"
+      // é criado, e desce 1 só no lote em que ele é apagado. Antes qualquer conta mexia no
+      // número de qualquer post (e no ranking "Em alta").
+      function comentarioDoPost(id) {
+        return /databases/$(database)/documents/posts/$(postId)/comentarios/$(id);
+      }
+      function contadorComComentarioReal() {
+        let id = request.resource.data.get('comentarioAlterado', '');
+        let antes = resource.data.get('totalComentarios', 0);
+        let depois = request.resource.data.get('totalComentarios', 0);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalComentarios', 'comentarioAlterado'])
+          && id is string && id.size() > 0 && depois >= 0
+          && ((depois == antes + 1 && !exists(comentarioDoPost(id)) && existsAfter(comentarioDoPost(id)))
+              || (depois == antes - 1 && exists(comentarioDoPost(id)) && !existsAfter(comentarioDoPost(id))));
+      }
+
       // Atualizar: curtir/descurtir (só o próprio uid), mudar o contador de comentários em 1
       // ou registrar a própria visualização (cada uid entra uma vez, o autor também).
       allow update: if logado() && (
@@ -448,11 +565,7 @@ service cloud.firestore {
                .union(resource.data.curtidas.toSet().difference(request.resource.data.curtidas.toSet()))
                == [request.auth.uid].toSet()
           && request.resource.data.totalCurtidas == request.resource.data.curtidas.size()
-        ) || (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalComentarios'])
-          && (request.resource.data.totalComentarios - resource.data.totalComentarios) in [1, -1]
-          && request.resource.data.totalComentarios >= 0
-        ) || (
+        ) || contadorComComentarioReal() || (
           // Votar na enquete: só o próprio voto muda, as opções ficam iguais.
           'enquete' in resource.data
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enquete'])
@@ -473,12 +586,19 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['texto', 'hashtags', 'editadoEm', 'mencoes'])
           && request.resource.data.texto is string
           && request.resource.data.texto.size() <= 500
-        ) || soMinhaDenuncia() || moderadorLimpaDenuncias()
+        ) || soMinhaDenuncia('post', postId) || moderadorLimpaDenuncias()
       );
 
       match /comentarios/{comentarioId} {
+        // O contador do post acompanha cada comentário criado ou apagado (mesmo lote).
+        function contadorMudouEm(delta) {
+          return getAfter(/databases/$(database)/documents/posts/$(postId)).data.get('totalComentarios', 0)
+            == get(/databases/$(database)/documents/posts/$(postId)).data.get('totalComentarios', 0) + delta;
+        }
+
         allow read: if true;
         allow create: if logado()
+          && contadorMudouEm(1)
           && request.resource.data.autorUid == request.auth.uid
           && request.resource.data.texto is string
           // Texto ou algum anexo (foto, vídeo/GIF, figurinha ou GIF do GIPHY).
@@ -491,13 +611,15 @@ service cloud.firestore {
           && request.resource.data.texto.size() <= 280
           && request.resource.data.get('curtidas', []).size() == 0;
         // Curtir/descurtir: só o próprio uid entra ou sai da lista.
-        allow update: if logado() && (soMinhaDenuncia() || moderadorLimpaDenuncias() || (
+        allow update: if logado() && (soMinhaDenuncia('comentario', comentarioId) || moderadorLimpaDenuncias() || (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['curtidas'])
           && request.resource.data.curtidas.toSet().difference(resource.data.get('curtidas', []).toSet())
                .union(resource.data.get('curtidas', []).toSet().difference(request.resource.data.curtidas.toSet()))
                == [request.auth.uid].toSet()
         ));
-        allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin());
+        // Apagar: o autor ou um moderador, descontando do contador (ou junto com o post).
+        allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin())
+          && (!existsAfter(/databases/$(database)/documents/posts/$(postId)) || contadorMudouEm(-1));
       }
     }
   }

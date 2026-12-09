@@ -1,0 +1,191 @@
+[
+  {
+    "id": "F1",
+    "nome": "notificação falsa \"missão aprovada\" na caixa de outra pessoa",
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
+  },
+  {
+    "id": "F2",
+    "nome": "ler presença/último acesso de quem não é amigo",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F3",
+    "nome": "listar stories (inclusive vencidos) sem login",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F4",
+    "nome": "listar todos os perfis sem login",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F5",
+    "nome": "abrir pelo id um vídeo enviado em conversa privada, sem login",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F6a",
+    "nome": "dar +50 XP a si mesmo (repetível sem limite de frequência)",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F6b",
+    "nome": "conquistas falsas (missões concluídas, anéis, missões criadas)",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F6c",
+    "nome": "pegar item da loja sem gastar XP",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F7",
+    "nome": "marcar post como denunciado sem criar a denúncia (some da fila de moderação)",
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
+  },
+  {
+    "id": "F8a",
+    "nome": "entrar numa missão já encerrada",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F8b",
+    "nome": "concluir missão sem foto de comprovação",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F8c",
+    "nome": "criador entrar na própria missão",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F9",
+    "nome": "criar missão já colocando outras pessoas como membros",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F10",
+    "nome": "mensagem com \"publicação compartilhada\" forjada em nome de outra pessoa",
+    "esperado": "ALLOW",
+    "confirmado": true
+  },
+  {
+    "id": "F12",
+    "nome": "mudar o contador de comentários de um post alheio",
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
+  },
+  {
+    "id": "S1",
+    "nome": "ler conversa privada de terceiros",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S2",
+    "nome": "ler notificações de outra pessoa",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S3",
+    "nome": "apagar post de outra pessoa (não admin)",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S4",
+    "nome": "editar texto de post alheio",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S5",
+    "nome": "apagar comentário alheio (não admin)",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S6",
+    "nome": "ler a fila de denúncias sem ser moderador",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S7",
+    "nome": "virar moderador gravando em admins",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S8",
+    "nome": "ler o e-mail do denunciante de missão alheia",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S9",
+    "nome": "alterar o perfil de outra pessoa",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S10",
+    "nome": "ler a lista de bloqueados de outra pessoa",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S11",
+    "nome": "ler chat de missão sem ser membro",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S12",
+    "nome": "listar todas as imagens",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S13",
+    "nome": "aceitar pedido de amizade em nome de outro",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S14",
+    "nome": "expulsar participante de missão alheia",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S15",
+    "nome": "gravar GIF com link externo de rastreio",
+    "esperado": "DENY",
+    "confirmado": true
+  },
+  {
+    "id": "S16",
+    "nome": "apagar mensagem de outra pessoa",
+    "esperado": "DENY",
+    "confirmado": true
+  }
+]

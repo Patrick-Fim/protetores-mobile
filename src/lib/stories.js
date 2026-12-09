@@ -107,7 +107,7 @@ export const REACOES_STORY = ['❤️', '🔥', '👏', '😂', '😮', '🌱'];
 export async function reagirStory(story, emoji) {
   const usuario = usuarioAtual();
   await updateDoc(doc(db, 'stories', story.id), { [`reacoes.${usuario.uid}`]: emoji });
-  notificar(story.autorUid, 'reacaoStory', { texto: emoji, idFixo: `reacaoStory_${story.id}_${usuario.uid}` });
+  notificar(story.autorUid, 'reacaoStory', { storyId: story.id, texto: emoji, idFixo: `reacaoStory_${story.id}_${usuario.uid}` });
 }
 
 // Responder um story: vira mensagem na conversa privada (só entre amigos).
