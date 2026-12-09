@@ -1,38 +1,30 @@
-# [Segurança] XP, ranking, conquistas e loja podem ser manipulados pelo próprio usuário
+# [Segurança] Mensagens aceitam "publicação compartilhada" e citação forjadas em nome de outra pessoa
 
-**Labels sugeridas:** security, severity: medium
-**Achados:** F6
+**Labels sugeridas:** security, severity: low
+**Achados:** F10, F11
 
 ## Descrição
-XP, conquistas e compras da loja são calculados no navegador. A regra do perfil limita cada gravação a +50 XP, mas não a frequência, e aceita qualquer valor nos campos de conquista e na lista de itens.
+O cartão de "publicação compartilhada" (`post`) e a citação de resposta (`resposta`) de uma mensagem são desenhados com dados escritos pelo próprio remetente. Dá para mostrar "Fulano publicou X", com nome e foto de outra pessoa, sem esse post existir. O id do post também entra no link sem `encodeURIComponent`.
 
-**Por que é explorável:** gravando direto no Firestore, uma conta repete +50 XP em laço (topo dos rankings geral, semanal e mensal), escreve conquistas que não tem (`concluidas`, `aneisConcluidos`, `missoesCriadas`...) e adiciona itens da loja sem aumentar `xpGasto`.
+**Por que é explorável:** as regras de mensagem (conversa, time e missão) não validam `post` nem `resposta`.
 
 ## Evidência
-- `firestore.rules:105-118`
+- `firestore.rules:568-573` (conversas), `525-529` (missão) e `583-587` (time): `post`/`resposta` sem validação.
+- `src/components/BolhaMensagem.jsx:182`:
 ~~~
-allow update: if logado() && request.auth.uid == uid
-  && request.resource.data.get('xp', 0) - resource.data.get('xp', 0) <= 50
-  ...
-  && request.resource.data.get('itens', []).size() <= 40
+to={`/post?id=${mensagem.post.id}`}
 ~~~
-- `src/lib/loja.js:54-58`: preço e nível conferidos só no app.
-- `src/lib/servicos.js:81-86`: `aplicarXp` roda no navegador.
+- `src/components/BolhaMensagem.jsx:197-200`: nome, foto e texto vêm da mensagem.
 
 ## Impacto
-Ranking e gamificação sem valor de verdade. Itens pagos com XP saem de graça.
+Desinformação e falsificação de autoria dentro dos chats.
 
 ## Sugestão de correção
-- Ideal: Cloud Functions (plano Blaze) concedem XP e conquistas a partir das ações reais. As regras passam a recusar esses campos vindos do cliente.
-- No plano gratuito:
-  - tabela de preços nas regras: o item novo de `itens` exige que `xpGasto` suba exatamente o preço dele;
-  - limite de frequência: `xpEm == request.time` e `request.time > resource.data.xpEm + duration.value(5, 's')` quando o XP muda;
-  - campos de conquista só mudam junto com a ação correspondente (ex.: `concluidas` só cresce no mesmo lote em que `missoes/{id}.concluidoPor` recebe o uid, via `getAfter`).
+- Guardar só `post.id` e `resposta.id` e desenhar o cartão a partir do documento real. Ou validar nas regras com `get(/posts/$(post.id))` que `autorUid` e `texto` batem.
+- `encodeURIComponent(mensagem.post.id)` no link.
 
 ## Critérios de aceite
-- [ ] Gravar +50 XP duas vezes seguidas por script é recusado.
-- [ ] Adicionar item à loja sem o aumento correspondente de `xpGasto` é recusado.
-- [ ] Alterar `concluidas`/`aneisConcluidos` sem concluir a missão é recusado.
-- [ ] Os fluxos normais (publicar, check-in, missões, loja) continuam dando XP.
+- [ ] Mensagem com `post` de um post inexistente (ou com autor diferente) é recusada ou não é exibida como publicação.
+- [ ] Link do cartão usa o id codificado.
 
 _Achado da auditoria de segurança de 09/12/2026 (relatório em docs/security-audit/). Confirmado no simulador de regras do Firebase: node docs/security-audit/confirmar-achados.cjs firestore.rules protetores-da-terra-c5f97_

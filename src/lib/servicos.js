@@ -110,8 +110,23 @@ import {
   export async function checkin(nomeInformado = '') {
     const usuario = usuarioAtual();
     const nomeLimpo = String(nomeInformado || '').trim().slice(0, 60);
-  
-    const dados = await runTransaction(db, async (transacao) => {
+
+    let dados;
+    try {
+      dados = await registrarAcesso(usuario, nomeLimpo, true);
+    } catch (erro) {
+      // As regras só aceitam o XP do dia com a data de hoje (Brasília). Se o relógio do
+      // aparelho estiver muito errado, entra sem o XP do dia em vez de travar o app.
+      if (erro?.code !== 'permission-denied') throw erro;
+      dados = await registrarAcesso(usuario, nomeLimpo, false);
+    }
+
+    atualizarCachePerfil(usuario.uid, dados);
+    return perfilProprio(usuario.uid, dados);
+  }
+
+  async function registrarAcesso(usuario, nomeLimpo, comXpDoDia) {
+    return runTransaction(db, async (transacao) => {
       const ref = refUsuario(usuario.uid);
       const snap = await transacao.get(ref);
       const existia = snap.exists();
@@ -132,22 +147,19 @@ import {
       }
   
       const dia = hoje();
-      if (perfil.ultimoAcesso !== dia) {
+      if (comXpDoDia && perfil.ultimoAcesso !== dia) {
         perfil.sequencia = perfil.ultimoAcesso === diaAnterior(dia) ? (perfil.sequencia || 0) + 1 : 1;
         perfil.melhorSequencia = Math.max(perfil.melhorSequencia || 0, perfil.sequencia);
         perfil.ultimoAcesso = dia;
         Object.assign(perfil, aplicarXp(perfil, XP.checkin));
         mudou = true;
       }
-  
+
       if (mudou) transacao.set(ref, perfil);
       return perfil;
     });
-  
-    atualizarCachePerfil(usuario.uid, dados);
-    return perfilProprio(usuario.uid, dados);
   }
-  
+
   // Edita nome, cidade, bio, anel, foto de perfil e banner.
   export async function editarPerfil(campos, perfilAtual) {
     const usuario = usuarioAtual();
@@ -177,29 +189,123 @@ import {
     return perfilProprio(usuario.uid, atualizados);
   }
   
-  // Soma (ou subtrai) valores no perfil, sem deixar ficar negativo.
-  async function somarAoPerfil(uid, deltas) {
+  // ----- XP com lastro (as regras conferem cada ganho; ver firestore.rules, usuarios/{uid}) -----
+  // Missões guardam marcas do XP que renderam: xpCriacao (quem registrou) e xpLideranca
+  // (quem encerrou como líder). "pendente" → "creditado" (somado no perfil, na mesma gravação)
+  // → "devolvido" (descontado ao excluir a missão). Assim cada missão rende o XP uma vez só.
+  const XP_DA_MISSAO = {
+    criar: { marca: 'xpCriacao', contador: 'missoesCriadas', xp: XP.criarMissao },
+    encerrar: { marca: 'xpLideranca', contador: 'missoesLideradas', xp: XP.encerrarMissao },
+  };
+
+  async function perfilAtual(uid) {
+    const snap = await getDoc(refUsuario(uid)).catch(() => null);
+    return snap?.exists() ? perfilProprio(uid, snap.data()) : null;
+  }
+
+  // Soma no perfil o XP de registrar ('criar') ou encerrar ('encerrar') a missão.
+  // Se não der agora, a missão continua registrada/encerrada; só o XP fica de fora.
+  async function creditarMissao(id, tipo) {
+    const uid = usuarioAtual().uid;
+    const { marca, contador, xp } = XP_DA_MISSAO[tipo];
+    const refMissao = doc(db, 'missoes', id);
+    const ref = refUsuario(uid);
+    try {
+      const dados = await runTransaction(db, async (transacao) => {
+        const [snapMissao, snapPerfil] = await Promise.all([transacao.get(refMissao), transacao.get(ref)]);
+        if (!snapPerfil.exists()) throw new Error('Perfil não encontrado.');
+        const perfil = snapPerfil.data();
+        if (snapMissao.data()?.[marca] !== 'pendente') return { perfil, xpGanho: 0 };
+        const mudancas = { ...aplicarXp(perfil, xp), [contador]: (perfil[contador] || 0) + 1, xpDe: `${tipo}_${id}` };
+        transacao.update(refMissao, { [marca]: 'creditado' });
+        transacao.update(ref, mudancas);
+        return { perfil: { ...perfil, ...mudancas }, xpGanho: xp };
+      });
+      atualizarCachePerfil(uid, dados.perfil);
+      return { perfil: perfilProprio(uid, dados.perfil), xpGanho: dados.xpGanho };
+    } catch {
+      return { perfil: await perfilAtual(uid), xpGanho: 0 };
+    }
+  }
+
+  // Antes de excluir a missão, devolve o XP que ela rendeu (as regras só deixam apagar
+  // depois disso). Missões antigas, sem marcas, descontam como antes: registro e, se
+  // encerrada, liderança.
+  async function devolverXpDaMissao(id) {
+    const uid = usuarioAtual().uid;
+    const refMissao = doc(db, 'missoes', id);
     const ref = refUsuario(uid);
     const dados = await runTransaction(db, async (transacao) => {
-      const snap = await transacao.get(ref);
-      if (!snap.exists()) throw new Error('Perfil não encontrado. Recarregue a página e tente novamente.');
-      const perfil = { ...snap.data() };
-      const alterados = {};
-      for (const [campo, delta] of Object.entries(deltas)) {
-        if (campo === 'xp') {
-          Object.assign(alterados, aplicarXp(perfil, delta));
-        } else {
-          alterados[campo] = Math.max(0, (perfil[campo] || 0) + delta);
-        }
+      const [snapMissao, snapPerfil] = await Promise.all([transacao.get(refMissao), transacao.get(ref)]);
+      if (!snapPerfil.exists()) return null;
+      const perfil = snapPerfil.data();
+      if (!snapMissao.exists()) return perfil;
+      const missao = snapMissao.data();
+      const devolve = {
+        criar: missao.xpCriacao === 'creditado' || missao.xpCriacao === undefined,
+        encerrar: missao.xpLideranca === 'creditado' || (missao.xpLideranca === undefined && missao.status === 'Concluída'),
+      };
+      const tipos = Object.keys(devolve).filter((t) => devolve[t]);
+      if (!tipos.length) return perfil;
+
+      const mudancas = aplicarXp(perfil, -tipos.reduce((total, t) => total + XP_DA_MISSAO[t].xp, 0));
+      const marcas = {};
+      for (const t of tipos) {
+        const { marca, contador } = XP_DA_MISSAO[t];
+        mudancas[contador] = Math.max(0, (perfil[contador] || 0) - 1);
+        if (missao[marca] === 'creditado') marcas[marca] = 'devolvido';
       }
-      Object.assign(perfil, alterados);
-      transacao.update(ref, alterados);
-      return perfil;
+      if (Object.keys(marcas).length) transacao.update(refMissao, marcas);
+      transacao.update(ref, mudancas);
+      return { ...perfil, ...mudancas };
     });
+    if (!dados) return null;
     atualizarCachePerfil(uid, dados);
     return perfilProprio(uid, dados);
   }
-  
+
+  // Publica o post e soma o XP na mesma gravação (o post fica marcado "creditado": é o
+  // que as regras pedem para aceitar o XP). Sem perfil, ou se o XP for recusado, publica
+  // sem XP (marca "sem"). Devolve o perfil atualizado, ou null.
+  export async function publicarComXp(refPost, dados) {
+    const uid = usuarioAtual().uid;
+    const ref = refUsuario(uid);
+    try {
+      const perfil = await runTransaction(db, async (transacao) => {
+        const snap = await transacao.get(ref);
+        if (!snap.exists()) throw new Error('Perfil não encontrado.');
+        const mudancas = { ...aplicarXp(snap.data(), XP.publicar), xpDe: `publicar_${refPost.id}` };
+        transacao.set(refPost, { ...dados, xpPublicacao: 'creditado' });
+        transacao.update(ref, mudancas);
+        return { ...snap.data(), ...mudancas };
+      });
+      atualizarCachePerfil(uid, perfil);
+      return perfilProprio(uid, perfil);
+    } catch {
+      await setDoc(refPost, { ...dados, xpPublicacao: 'sem' });
+      return null;
+    }
+  }
+
+  // Apaga o post do próprio autor devolvendo, na mesma gravação, o XP que ele rendeu
+  // (posts antigos, sem marca, também descontam, como antes). Devolve o perfil ou null.
+  export async function apagarPostComXp(refPost) {
+    const uid = usuarioAtual().uid;
+    const ref = refUsuario(uid);
+    const dados = await runTransaction(db, async (transacao) => {
+      const [snapPost, snapPerfil] = await Promise.all([transacao.get(refPost), transacao.get(ref)]);
+      if (!snapPost.exists()) return null;
+      transacao.delete(refPost);
+      if (!snapPerfil.exists() || snapPost.data().xpPublicacao === 'sem') return null;
+      const mudancas = aplicarXp(snapPerfil.data(), -XP.publicar);
+      transacao.update(ref, mudancas);
+      return { ...snapPerfil.data(), ...mudancas };
+    });
+    if (!dados) return null;
+    atualizarCachePerfil(uid, dados);
+    return perfilProprio(uid, dados);
+  }
+
   // Os 20 protetores com mais XP no período: 'semanal', 'mensal' ou 'geral'.
   export async function ranking(periodo = 'geral') {
     const snap = await getDocs(
@@ -367,6 +473,8 @@ import {
       pedidos: [],
       aprovados: [],
       createdAt: new Date().toISOString(),
+      // O XP de registrar entra logo abaixo, junto com a troca desta marca (ver creditarMissao).
+      xpCriacao: 'pendente',
     });
   
     // O e-mail de contato fica numa área que só o dono da missão lê.
@@ -375,8 +483,12 @@ import {
       reporterEmail,
     });
   
-    const perfilAtualizado = await somarAoPerfil(usuario.uid, { xp: XP.criarMissao, missoesCriadas: 1 });
-    return { missao: missaoComListas(missao), perfil: perfilAtualizado, xpGanho: XP.criarMissao };
+    const { perfil: perfilAtualizado, xpGanho } = await creditarMissao(missao.id, 'criar');
+    return {
+      missao: missaoComListas({ ...missao, xpCriacao: xpGanho ? 'creditado' : missao.xpCriacao }),
+      perfil: perfilAtualizado,
+      xpGanho,
+    };
   }
   
   // PATCH - o dono edita título, descrição, anel, local, prazo e capa.
@@ -407,11 +519,12 @@ import {
     return missaoComListas(missao);
   }
   
-  // DELETE - o dono exclui a missão (e devolve o XP recebido pela criação/encerramento).
+  // DELETE - o dono exclui a missão (antes devolve o XP recebido pela criação/encerramento).
   export async function excluirMissao(id, missaoAtual) {
     const usuario = usuarioAtual();
     if (missaoAtual.creatorUid !== usuario.uid) throw new Error('Só quem registrou a missão pode excluí-la.');
-  
+
+    const perfil = await devolverXpDaMissao(id);
     try {
       await deleteDoc(doc(db, 'missoes', id, 'contatos', 'denunciante'));
     } catch {
@@ -419,14 +532,6 @@ import {
     }
     await rest.excluir('missoes', id);
     await apagarImagem(missaoAtual.capaId);
-  
-    const eraConcluida = missaoAtual.status === 'Concluída';
-    const deltas = {
-      xp: -(XP.criarMissao + (eraConcluida ? XP.encerrarMissao : 0)),
-      missoesCriadas: -1,
-      ...(eraConcluida ? { missoesLideradas: -1 } : {}),
-    };
-    const perfil = await somarAoPerfil(usuario.uid, deltas);
     return { perfil };
   }
   
@@ -439,9 +544,15 @@ import {
     const missao = await rest.atualizar('missoes', id, {
       status: 'Concluída',
       encerradaEm: new Date().toISOString(),
+      // O XP do líder entra logo abaixo, junto com a troca desta marca (ver creditarMissao).
+      xpLideranca: 'pendente',
     });
-    const perfil = await somarAoPerfil(usuario.uid, { xp: XP.encerrarMissao, missoesLideradas: 1 });
-    return { missao: missaoComListas(missao), perfil, xpGanho: XP.encerrarMissao };
+    const { perfil, xpGanho } = await creditarMissao(id, 'encerrar');
+    return {
+      missao: missaoComListas({ ...missao, xpLideranca: xpGanho ? 'creditado' : missao.xpLideranca }),
+      perfil,
+      xpGanho,
+    };
   }
   
   // Entrar (engajar) ou concluir uma missão, com o XP correspondente.
@@ -665,22 +776,6 @@ import {
     return Object.fromEntries(unicos.filter((uid) => cachePerfis.has(uid)).map((uid) => [uid, cachePerfis.get(uid)]));
   }
   
-  // Soma (ou tira) XP do próprio protetor — usado pelo Feed (+5 por publicação).
-  // O XP do time é a soma do XP dos membros, então o time ganha junto.
-  export async function ganharXp(delta) {
-    const usuario = usuarioAtual();
-    const ref = refUsuario(usuario.uid);
-    const dados = await runTransaction(db, async (transacao) => {
-      const snap = await transacao.get(ref);
-      if (!snap.exists()) return null;
-      const novos = aplicarXp(snap.data(), delta);
-      transacao.update(ref, novos);
-      return { ...snap.data(), ...novos };
-    });
-    if (!dados) return null;
-    atualizarCachePerfil(usuario.uid, dados);
-    return perfilProprio(usuario.uid, dados);
-  }
 
   // Perfil de outro protetor (tela /protetor): dados públicos e as listas usadas
   // nas conquistas e nas missões. Devolve null se a pessoa não existir.

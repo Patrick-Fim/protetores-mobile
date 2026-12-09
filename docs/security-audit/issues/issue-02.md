@@ -1,37 +1,31 @@
-# [Segurança] Regras de missão só no app: entrar em missão encerrada, concluir sem foto e inscrever terceiros
+# [Segurança] Presença, stories vencidos e perfis expostos além do que o app promete
 
 **Labels sugeridas:** security, severity: low
-**Achados:** F8, F9
+**Achados:** F2, F3, F4
 
 ## Descrição
-Várias regras das missões só existem em JavaScript:
-- entrar em missão encerrada ou vencida;
-- o criador entrar na própria missão;
-- concluir sem foto de comprovação;
-- criar missão já com outras pessoas em `participantIds`, `aprovados` ou `concluidoPor`.
+- `presenca/{uid}` (online, visto por último, não perturbe) é legível por qualquer conta. O app diz que é "visível para os amigos".
+- Stories vencidos não são apagados e a coleção pode ser listada sem login. O "some em 24 h" é só um filtro do app.
+- A base inteira de perfis (cidade, último acesso, histórico) pode ser baixada sem login.
 
-**Por que é explorável:** com gravações diretas no Firestore, a regra só confere que cada um entra/conclui por si mesmo (`soEuEntrei`/`soEuConclui`) e, na criação, apenas o `creatorUid`.
+**Por que é explorável:** as regras usam `allow read: if logado()` e `allow read: if true` sem restringir a listagem.
 
 ## Evidência
-- `src/lib/servicos.js:453`, `:465`, `:473` e `src/lib/missoes.js:17`: checagens só no navegador.
-- `firestore.rules:180-182`: a foto só é conferida se `comprovacoes` mudar.
-- `firestore.rules:125-126`:
-~~~
-allow create: if logado() && request.resource.data.creatorUid == request.auth.uid;
-~~~
+- `firestore.rules:617-618` e `src/lib/presenca.js:66`
+- `firestore.rules:736-738` e `src/lib/stories.js:43`
+- `firestore.rules:142-144`
 
 ## Impacto
-Estatísticas e conquistas infladas (soma com a issue de XP). Pessoas aparecem inscritas e ganham acesso ao chat de missões em que nunca entraram.
+Acompanhamento da rotina de qualquer pessoa, recuperação de stories que deveriam ter sumido e coleta em massa de perfis.
 
 ## Sugestão de correção
-- Ao entrar: `resource.data.get('status','') != 'Concluída'`, `request.auth.uid != resource.data.creatorUid` e prazo não vencido.
-- Ao concluir: exigir `request.resource.data.comprovacoes[request.auth.uid].imagemId is string`.
-- Na criação: `participantIds`, `aprovados`, `concluidoPor` e `pedidos` vazios, e `participants == 0`.
+- Presença: `allow read: if request.auth.uid == uid || get(/amizades/$(par)).data.status == 'aceita'`, montando o par ordenado nas regras.
+- Stories: política de TTL (ou limpeza periódica) e listagem só com `resource.data.expiraEm > request.time.toMillis()`.
+- Perfis: mover cidade e último acesso para um documento com leitura restrita.
 
 ## Critérios de aceite
-- [ ] Entrar em missão "Concluída" por script é recusado.
-- [ ] Concluir sem `comprovacoes[uid]` é recusado.
-- [ ] Criar missão com terceiros em `participantIds` é recusado.
-- [ ] Criar, entrar e concluir pelo app continuam funcionando.
+- [ ] Quem não é amigo não lê `presenca/{uid}`.
+- [ ] Stories vencidos não aparecem em consulta direta.
+- [ ] Ranking e perfis públicos continuam funcionando.
 
 _Achado da auditoria de segurança de 09/12/2026 (relatório em docs/security-audit/). Confirmado no simulador de regras do Firebase: node docs/security-audit/confirmar-achados.cjs firestore.rules protetores-da-terra-c5f97_

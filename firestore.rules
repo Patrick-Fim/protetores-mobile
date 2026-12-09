@@ -59,14 +59,64 @@ service cloud.firestore {
         && (dados.get('midias', null) == null || dados.midias.size() <= 4);
     }
 
-    // XP da semana e do mês (ranking): sobe no máximo 50 por vez, igual ao XP total.
-    // (O app grava só as chaves da semana e do mês atuais.)
-    function xpPeriodoOk(novo, antigo) {
+    // ---------- XP, conquistas e loja ----------
+    // O app calcula o XP, mas o banco só aceita ganho com lastro: cada subida vem junto,
+    // na mesma gravação, com a ação real que a rendeu (ver usuarios/{uid}). Antes bastava
+    // gravar +50 em laço para chegar ao topo do ranking.
+    // Pontos de cada ação: iguais a XP em src/lib/gamificacao.js.
+    function xpDaAcao(tipo) {
+      return {'checkin': 5, 'criar': 20, 'engajar': 10, 'concluir': 50, 'encerrar': 30, 'publicar': 5}.get(tipo, 0);
+    }
+
+    // XP da semana e do mês (ranking): cada período sobe no máximo "limite" por gravação
+    // (o XP da ação feita junto; zero quando o XP não subiu). O app grava só as chaves
+    // da semana e do mês atuais.
+    function xpPeriodoOk(novo, antigo, limite) {
       return novo is map
         && novo.size() <= 3
-        && (novo.size() < 1 || novo[novo.keys()[0]] - antigo.get(novo.keys()[0], 0) <= 50)
-        && (novo.size() < 2 || novo[novo.keys()[1]] - antigo.get(novo.keys()[1], 0) <= 50)
-        && (novo.size() < 3 || novo[novo.keys()[2]] - antigo.get(novo.keys()[2], 0) <= 50);
+        && (novo.size() < 1 || novo[novo.keys()[0]] - antigo.get(novo.keys()[0], 0) <= limite)
+        && (novo.size() < 2 || novo[novo.keys()[1]] - antigo.get(novo.keys()[1], 0) <= limite)
+        && (novo.size() < 3 || novo[novo.keys()[2]] - antigo.get(novo.keys()[2], 0) <= limite);
+    }
+
+    // Devolver XP (ao apagar a missão ou o post que o rendeu): o total e cada período
+    // descem pelo menos "valor" (ou zeram).
+    function periodoDebitado(novo, antigo, chave, valor) {
+      return novo[chave] <= antigo.get(chave, 0) - valor || novo[chave] == 0;
+    }
+    function xpDebitado(antes, depois, valor) {
+      let periodos = depois.get('xpPorPeriodo', {});
+      let antigos = antes.get('xpPorPeriodo', {});
+      return (depois.get('xp', 0) <= antes.get('xp', 0) - valor || depois.get('xp', 0) == 0)
+        && periodos is map && periodos.size() <= 3
+        && (periodos.size() < 1 || periodoDebitado(periodos, antigos, periodos.keys()[0], valor))
+        && (periodos.size() < 2 || periodoDebitado(periodos, antigos, periodos.keys()[1], valor))
+        && (periodos.size() < 3 || periodoDebitado(periodos, antigos, periodos.keys()[2], valor));
+    }
+    function contadorDebitado(antes, depois, campo) {
+      return depois.get(campo, 0) <= antes.get(campo, 0) - 1 || depois.get(campo, 0) == 0;
+    }
+    // Perfil de quem faz o pedido, antes e depois desta gravação.
+    function meuPerfilAntes() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function meuPerfilDepois() {
+      return getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    // Dias "AAAA-MM-DD" (dia de Brasília, como o app grava em ultimoAcesso e prazo).
+    function formatoDia(dia) {
+      return dia is string && dia.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+    function diaTs(dia) {
+      let p = dia.split('-');
+      return timestamp.date(int(p[0]), int(p[1]), int(p[2]));
+    }
+    // O dia D de Brasília (UTC-3) vai de D 03:00 a D+1 03:00 em UTC; 1 h de folga para o relógio.
+    function ehHojeEmBrasilia(dia) {
+      return formatoDia(dia)
+        && request.time >= diaTs(dia) + duration.value(2, 'h')
+        && request.time < diaTs(dia) + duration.value(28, 'h');
     }
 
     // ---------- Chat: o que cada um pode alterar numa mensagem ----------
@@ -93,43 +143,237 @@ service cloud.firestore {
       // Perfis são públicos (ranking, membros). Não guardamos e-mail aqui.
       allow read: if true;
 
-      // Cada pessoa só cria e altera o próprio perfil.
+      // Cada pessoa só cria o próprio perfil, que nasce zerado (no máximo o XP do 1º acesso).
       allow create: if logado() && request.auth.uid == uid
-        && request.resource.data.get('xp', 0) <= 5
-        && request.resource.data.nome is string
-        && request.resource.data.nome.size() <= 60
-        && request.resource.data.get('bio', '').size() <= 160
-        && xpPeriodoOk(request.resource.data.get('xpPorPeriodo', {}), {})
-        && !('email' in request.resource.data);
-
-      // O XP só pode mudar aos poucos (no máximo +50 por vez), dificultando trapaça.
-      allow update: if logado() && request.auth.uid == uid
-        && request.resource.data.get('xp', 0) - resource.data.get('xp', 0) <= 50
         && request.resource.data.nome is string
         && request.resource.data.nome.size() <= 60
         && request.resource.data.get('bio', '').size() <= 160
         && !('email' in request.resource.data)
-        // Loja: o XP gasto só aumenta e nunca passa do XP ganho.
-        && request.resource.data.get('xpGasto', 0) >= resource.data.get('xpGasto', 0)
-        && request.resource.data.get('xpGasto', 0) <= request.resource.data.get('xp', 0)
-        && request.resource.data.get('itens', []).size() <= 40
-        // Ranking semanal/mensal: antes dava para gravar qualquer valor de uma vez.
-        && (!('xpPorPeriodo' in request.resource.data.diff(resource.data).affectedKeys())
-            || xpPeriodoOk(request.resource.data.xpPorPeriodo, resource.data.get('xpPorPeriodo', {})));
+        && perfilNasceZerado()
+        && (request.resource.data.get('xp', 0) == 0
+            || (request.resource.data.get('xp', 0) == xpDaAcao('checkin')
+                && ehHojeEmBrasilia(request.resource.data.get('ultimoAcesso', null))))
+        && xpPeriodoOk(request.resource.data.get('xpPorPeriodo', {}), {}, request.resource.data.get('xp', 0))
+        && criadoAgora();
+
+      // Cada pessoa só altera o próprio perfil; XP, conquistas e loja só mudam com lastro.
+      allow update: if logado() && request.auth.uid == uid
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() <= 60
+        && request.resource.data.get('bio', '').size() <= 160
+        && !('email' in request.resource.data)
+        && !mudou('criadoEm')
+        && xpOk()
+        && periodosOk()
+        && conquistasOk()
+        && lojaOk();
+
+      function mudou(campo) {
+        return campo in request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function perfilNasceZerado() {
+        let d = request.resource.data;
+        return d.get('xp', 0) is int
+          && d.get('missoesCriadas', 0) == 0 && d.get('missoesLideradas', 0) == 0
+          && d.get('engajadas', []).size() == 0 && d.get('concluidas', []).size() == 0
+          && d.get('aneisConcluidos', []).size() == 0
+          && d.get('itens', []).size() == 0 && d.get('xpGasto', 0) == 0
+          && d.get('molduraEquipada', null) == null && d.get('corNomeEquipada', null) == null
+          && d.get('bannerEquipado', null) == null
+          && d.get('sequencia', 0) <= 1 && d.get('melhorSequencia', 0) <= 1;
+      }
+
+      // Data de cadastro (conta para o selo de verificado): a de hoje, e não muda depois.
+      function criadoAgora() {
+        let c = request.resource.data.get('criadoEm', null);
+        return c == null
+          || (c is timestamp && c > request.time - duration.value(2, 'd') && c < request.time + duration.value(1, 'd'))
+          || (c is string && formatoDia(c.split('T')[0])
+              && diaTs(c.split('T')[0]) > request.time - duration.value(2, 'd')
+              && diaTs(c.split('T')[0]) < request.time + duration.value(1, 'd'));
+      }
+
+      // ----- XP: só sobe o valor de UMA ação real feita nesta mesma gravação -----
+      function ganhoXp() {
+        return request.resource.data.get('xp', 0) - resource.data.get('xp', 0);
+      }
+      function xpOk() {
+        let ganho = ganhoXp();
+        return request.resource.data.get('xp', 0) is int && (
+          ganho <= 0
+          || (ganho == xpDaAcao('checkin') && checkinAgora())
+          || (ganho == xpDaAcao('engajar') && engajouAgora())
+          || (ganho == xpDaAcao('concluir') && concluiuAgora())
+          || (ganho == xpDaAcao('criar') && criouAgora())
+          || (ganho == xpDaAcao('encerrar') && liderouAgora())
+          || (ganho == xpDaAcao('publicar') && publicouAgora()));
+      }
+      function periodosOk() {
+        return !mudou('xpPorPeriodo')
+          || xpPeriodoOk(request.resource.data.get('xpPorPeriodo', {}), resource.data.get('xpPorPeriodo', {}),
+                         ganhoXp() > 0 ? ganhoXp() : 0);
+      }
+
+      function missaoDoc(id) {
+        return /databases/$(database)/documents/missoes/$(id);
+      }
+      function ultimo(lista) {
+        return lista[lista.size() - 1];
+      }
+      // A lista só ganhou "valor" (que não estava nela), sem itens repetidos.
+      function listaGanhou(campo, valor) {
+        let depois = request.resource.data.get(campo, []);
+        return depois is list
+          && depois.size() == depois.toSet().size()
+          && !(valor in resource.data.get(campo, []))
+          && depois.toSet() == resource.data.get(campo, []).toSet().union([valor].toSet());
+      }
+
+      // Acesso do dia: o dia gravado é hoje (Brasília) e só anda para a frente; o foguinho
+      // soma 1 só quando o acesso anterior foi ontem.
+      function checkinAgora() {
+        let dia = request.resource.data.get('ultimoAcesso', null);
+        let antes = resource.data.get('ultimoAcesso', null);
+        let seq = request.resource.data.get('sequencia', 0);
+        let melhor = resource.data.get('melhorSequencia', 0);
+        return mudou('ultimoAcesso') && ehHojeEmBrasilia(dia)
+          && (!formatoDia(antes) || diaTs(antes) < diaTs(dia))
+          && (seq == 1
+              || (formatoDia(antes) && diaTs(antes) + duration.value(1, 'd') == diaTs(dia)
+                  && seq == resource.data.get('sequencia', 0) + 1))
+          && request.resource.data.get('melhorSequencia', 0) == (seq > melhor ? seq : melhor);
+      }
+      // Entrou na missão (último item de "engajadas") nesta mesma gravação.
+      function engajouAgora() {
+        let lista = request.resource.data.get('engajadas', []);
+        return lista is list && lista.size() > 0
+          && listaGanhou('engajadas', ultimo(lista))
+          && !(request.auth.uid in get(missaoDoc(ultimo(lista))).data.get('participantIds', []))
+          && request.auth.uid in getAfter(missaoDoc(ultimo(lista))).data.get('participantIds', []);
+      }
+      // Concluiu a missão (último item de "concluidas") nesta mesma gravação.
+      function concluiuAgora() {
+        let lista = request.resource.data.get('concluidas', []);
+        return lista is list && lista.size() > 0
+          && listaGanhou('concluidas', ultimo(lista))
+          && !(request.auth.uid in get(missaoDoc(ultimo(lista))).data.get('concluidoPor', []))
+          && request.auth.uid in getAfter(missaoDoc(ultimo(lista))).data.get('concluidoPor', []);
+      }
+      // Ação citada em xpDe quando ela não se deduz das listas: "criar_<missão>",
+      // "encerrar_<missão>" ou "publicar_<post>".
+      function acaoCitada(tipo) {
+        let partes = request.resource.data.get('xpDe', '').split('_');
+        return partes.size() == 2 && partes[0] == tipo && partes[1].size() > 0;
+      }
+      function alvoCitado() {
+        return request.resource.data.xpDe.split('_')[1];
+      }
+      // A marca de XP da missão citada passa de "pendente" a "creditado" nesta gravação:
+      // cada missão rende o XP da criação e o da liderança uma vez só.
+      function marcaCreditada(campo) {
+        return get(missaoDoc(alvoCitado())).data.get('creatorUid', '') == request.auth.uid
+          && get(missaoDoc(alvoCitado())).data.get(campo, '') == 'pendente'
+          && getAfter(missaoDoc(alvoCitado())).data.get(campo, '') == 'creditado';
+      }
+      function criouAgora() {
+        return acaoCitada('criar') && marcaCreditada('xpCriacao');
+      }
+      function liderouAgora() {
+        return acaoCitada('encerrar') && marcaCreditada('xpLideranca');
+      }
+      // Publicou o post citado nesta mesma gravação, já marcado como "creditado".
+      function publicouAgora() {
+        return acaoCitada('publicar')
+          && !exists(/databases/$(database)/documents/posts/$(alvoCitado()))
+          && getAfter(/databases/$(database)/documents/posts/$(alvoCitado())).data.get('autorUid', '') == request.auth.uid
+          && getAfter(/databases/$(database)/documents/posts/$(alvoCitado())).data.get('xpPublicacao', '') == 'creditado';
+      }
+
+      // ----- Conquistas: cada campo só muda junto com a ação correspondente (ou para baixo) -----
+      function contadorDesceu(campo) {
+        let n = request.resource.data.get(campo, 0);
+        return n is int && n >= 0 && n < resource.data.get(campo, 0);
+      }
+      function conquistasOk() {
+        return (!mudou('engajadas') || engajouAgora())
+          && (!mudou('concluidas') || concluiuAgora())
+          && (!mudou('aneisConcluidos')
+              || (concluiuAgora()
+                  && listaGanhou('aneisConcluidos', getAfter(missaoDoc(ultimo(request.resource.data.concluidas))).data.get('ring', ''))))
+          && (!mudou('missoesCriadas') || contadorDesceu('missoesCriadas')
+              || (request.resource.data.missoesCriadas == resource.data.get('missoesCriadas', 0) + 1 && criouAgora()))
+          && (!mudou('missoesLideradas') || contadorDesceu('missoesLideradas')
+              || (request.resource.data.missoesLideradas == resource.data.get('missoesLideradas', 0) + 1 && liderouAgora()))
+          && (!(mudou('ultimoAcesso') || mudou('sequencia') || mudou('melhorSequencia')) || checkinAgora());
+      }
+
+      // ----- Loja: preço e nível conferidos aqui (antes só no app) -----
+      // Preços iguais aos de ITENS_LOJA em src/lib/loja.js.
+      function precoItem(id) {
+        return {
+          'moldura-folhas': 50, 'moldura-oceano': 80, 'moldura-fogo': 120, 'moldura-aurora': 200,
+          'moldura-arcoiris': 350, 'moldura-ouro': 600,
+          'nome-verde': 40, 'nome-azul': 40, 'nome-roxo': 70, 'nome-dourado': 150, 'nome-gradiente': 300,
+          'banner-floresta': 60, 'banner-mar': 60, 'banner-entardecer': 100, 'banner-aurora': 250
+        }.get(id, 0);
+      }
+      // XP mínimo = início do nível exigido pelo item (NIVEIS em src/lib/gamificacao.js).
+      function xpMinimoItem(id) {
+        return {'moldura-ouro': 500, 'nome-gradiente': 250}.get(id, 0);
+      }
+      // Comprar: entra 1 item novo no fim da lista e o XP gasto sobe exatamente o preço dele.
+      function compraOk() {
+        let antes = resource.data.get('itens', []);
+        let depois = request.resource.data.get('itens', []);
+        return depois is list && depois.size() == antes.size() + 1
+          && itemComprado(antes, depois, depois[depois.size() - 1]);
+      }
+      function itemComprado(antes, depois, item) {
+        return depois == antes.concat([item])
+          && !(item in antes)
+          && precoItem(item) > 0
+          && request.resource.data.get('xpGasto', 0) == resource.data.get('xpGasto', 0) + precoItem(item)
+          && request.resource.data.get('xpGasto', 0) <= request.resource.data.get('xp', 0)
+          && request.resource.data.get('xp', 0) >= xpMinimoItem(item);
+      }
+      // Usar um enfeite: só um que a pessoa tem, da categoria certa (ou nenhum).
+      function equipadoOk(campo, prefixo) {
+        let item = request.resource.data.get(campo, null);
+        return !mudou(campo) || item == null
+          || (item is string && item.matches(prefixo + '-.*') && item in request.resource.data.get('itens', []));
+      }
+      function lojaOk() {
+        return ((!mudou('itens') && !mudou('xpGasto')) || compraOk())
+          && request.resource.data.get('itens', []).size() <= 40
+          && equipadoOk('molduraEquipada', 'moldura')
+          && equipadoOk('corNomeEquipada', 'nome')
+          && equipadoOk('bannerEquipado', 'banner');
+      }
     }
 
     // ---------- Missões ----------
     match /missoes/{missao} {
       allow read: if true;
 
-      // Quem cria vira o dono.
-      allow create: if logado() && request.resource.data.creatorUid == request.auth.uid;
+      // Quem cria vira o dono, e a missão nasce vazia: ninguém inscrito, aprovado ou concluído
+      // (antes dava para já colocar outras pessoas como membros). O XP da criação nasce
+      // "pendente" e é somado no perfil logo depois (ver usuarios/{uid}).
+      allow create: if logado() && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.get('status', '') == 'Análise'
+        && request.resource.data.get('participantIds', []) == []
+        && request.resource.data.get('participants', 0) == 0
+        && request.resource.data.get('concluidoPor', []) == []
+        && request.resource.data.get('aprovados', []) == []
+        && request.resource.data.get('pedidos', []) == []
+        && request.resource.data.get('comprovacoes', {}) == {}
+        && request.resource.data.get('xpCriacao', 'pendente') == 'pendente'
+        && !('xpLideranca' in request.resource.data);
 
-      // O dono edita o conteúdo (sem trocar o dono). Outros protetores só podem
-      // entrar/concluir (respeitando o tipo de acesso) ou pedir para entrar.
+      // O dono edita o conteúdo, encerra e responde pedidos, mas não mexe em quem entrou ou
+      // concluiu. Outros protetores só entram/concluem por si ou pedem para entrar.
       allow update: if logado() && (
-        (resource.data.get('creatorUid', '') == request.auth.uid
-          && request.resource.data.creatorUid == resource.data.creatorUid)
+        (resource.data.get('creatorUid', '') == request.auth.uid && donoEditaOk())
         || (request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['participantIds', 'participants', 'concluidoPor', 'comprovacoes'])
             && podeEntrarNaMissao()
@@ -140,16 +384,71 @@ service cloud.firestore {
             && soMeuPedido())
       );
 
-      // Missão "só do anel": quem entra precisa ser do anel dela.
-      // Missão "com aprovação": quem entra precisa ter sido aprovado pelo líder.
+      function donoEditaOk() {
+        let mudou = request.resource.data.diff(resource.data).affectedKeys();
+        return request.resource.data.creatorUid == resource.data.creatorUid
+          && !mudou.hasAny(['participantIds', 'participants', 'concluidoPor', 'comprovacoes'])
+          && (!mudou.hasAny(['status', 'encerradaEm']) || encerrouAgora())
+          && (!('xpLideranca' in mudou) || encerrouAgora() || marcaOk('xpLideranca'))
+          && (!('xpCriacao' in mudou) || marcaOk('xpCriacao'))
+          && (!('pedidos' in mudou) || soTirouPedidos())
+          && (!('aprovados' in mudou) || soAprovouPedidos());
+      }
+
+      // Encerrar: uma vez só (não reabre); é aí que nasce a marca "pendente" do XP do líder.
+      function encerrouAgora() {
+        return resource.data.get('status', '') != 'Concluída'
+          && request.resource.data.get('status', '') == 'Concluída'
+          && request.resource.data.get('xpLideranca', 'pendente') == 'pendente';
+      }
+      // Marcas do XP da missão: "pendente" → "creditado" (somado no perfil na mesma gravação,
+      // ver usuarios/{uid}) → "devolvido" (descontado do perfil nesta gravação; só então dá
+      // para apagar a missão).
+      function marcaOk(campo) {
+        return passou(campo, 'pendente', 'creditado')
+          || (passou(campo, 'creditado', 'devolvido') && xpDevolvidoAgora());
+      }
+      function passou(campo, de, para) {
+        return resource.data.get(campo, '') == de && request.resource.data.get(campo, '') == para;
+      }
+      function xpDevolvidoAgora() {
+        let criacao = passou('xpCriacao', 'creditado', 'devolvido');
+        let lideranca = passou('xpLideranca', 'creditado', 'devolvido');
+        let antes = meuPerfilAntes();
+        let depois = meuPerfilDepois();
+        return xpDebitado(antes, depois, (criacao ? xpDaAcao('criar') : 0) + (lideranca ? xpDaAcao('encerrar') : 0))
+          && (!criacao || contadorDebitado(antes, depois, 'missoesCriadas'))
+          && (!lideranca || contadorDebitado(antes, depois, 'missoesLideradas'));
+      }
+      // Pedidos: o dono só tira; e só aprova quem tinha pedido.
+      function soTirouPedidos() {
+        return request.resource.data.get('pedidos', []).toSet()
+          .difference(resource.data.get('pedidos', []).toSet()).size() == 0;
+      }
+      function soAprovouPedidos() {
+        return request.resource.data.get('aprovados', []).toSet()
+          .difference(resource.data.get('aprovados', []).toSet())
+          .difference(resource.data.get('pedidos', []).toSet()).size() == 0;
+      }
+
+      // Entrar: não é o dono, a missão está aberta (não encerrada, dentro do prazo) e o tipo
+      // de acesso permite ("só do anel": do anel dela; "com aprovação": aprovado pelo líder).
       function podeEntrarNaMissao() {
         let acesso = resource.data.get('acesso', 'aberta');
         let naoMexeuNosParticipantes = !('participantIds' in request.resource.data.diff(resource.data).affectedKeys());
         return naoMexeuNosParticipantes
-          || acesso == 'aberta'
-          || (acesso == 'anel'
-              && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('anel', '') == resource.data.get('ring', ''))
-          || (acesso == 'aprovacao' && request.auth.uid in resource.data.get('aprovados', []));
+          || (request.auth.uid != resource.data.get('creatorUid', '')
+              && missaoAberta()
+              && (acesso == 'aberta'
+                  || (acesso == 'anel'
+                      && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('anel', '') == resource.data.get('ring', ''))
+                  || (acesso == 'aprovacao' && request.auth.uid in resource.data.get('aprovados', []))));
+      }
+      // Igual a aceitaProtetores (src/lib/missoes.js): o prazo vale até o fim do dia em Brasília.
+      function missaoAberta() {
+        let prazo = resource.data.get('prazo', null);
+        return resource.data.get('status', '') != 'Concluída'
+          && (!formatoDia(prazo) || request.time < diaTs(prazo) + duration.value(28, 'h'));
       }
 
       // Entrar: só o próprio uid entra na lista (antes dava para tirar ou colocar
@@ -165,7 +464,7 @@ service cloud.firestore {
               && request.resource.data.get('participants', 0) == depois.size());
       }
 
-      // Concluir: só o próprio uid, e só quem está participando.
+      // Concluir: só o próprio uid, só quem está participando, e com a foto de comprovação.
       function soEuConclui() {
         let antes = resource.data.get('concluidoPor', []);
         let depois = request.resource.data.get('concluidoPor', []);
@@ -173,13 +472,21 @@ service cloud.firestore {
           || (depois.size() == antes.size() + 1
               && depois.toSet().difference(antes.toSet()) == [request.auth.uid].toSet()
               && antes.toSet().difference(depois.toSet()).size() == 0
-              && request.auth.uid in resource.data.get('participantIds', []));
+              && request.auth.uid in resource.data.get('participantIds', [])
+              && fotoDeComprovacaoOk());
+      }
+      // A foto (comprovacoes.<uid>.imagemId) é uma imagem que a própria pessoa enviou.
+      function fotoDeComprovacaoOk() {
+        let foto = request.resource.data.get('comprovacoes', {}).get(request.auth.uid, {}).get('imagemId', '');
+        return foto is string && foto.size() > 0
+          && get(/databases/$(database)/documents/imagens/$(foto)).data.get('donoUid', '') == request.auth.uid;
       }
 
-      // Foto de comprovação ao concluir: cada um só mexe na própria.
+      // Foto de comprovação: cada um só mexe na própria, e só ao concluir.
       function soMinhaComprovacao() {
         return !('comprovacoes' in request.resource.data.diff(resource.data).affectedKeys())
-          || request.resource.data.comprovacoes.diff(resource.data.get('comprovacoes', {})).affectedKeys().hasOnly([request.auth.uid]);
+          || ('concluidoPor' in request.resource.data.diff(resource.data).affectedKeys()
+              && request.resource.data.comprovacoes.diff(resource.data.get('comprovacoes', {})).affectedKeys().hasOnly([request.auth.uid]));
       }
 
       // Cada protetor só coloca ou tira o próprio pedido.
@@ -189,8 +496,12 @@ service cloud.firestore {
         return depois.difference(antes).union(antes.difference(depois)).hasOnly([request.auth.uid]);
       }
 
-      // Só o dono exclui.
-      allow delete: if logado() && resource.data.get('creatorUid', '') == request.auth.uid;
+      // Só o dono exclui, e só depois de devolver o XP que a missão rendeu (as marcas
+      // "creditado" viram "devolvido" junto com o desconto no perfil). Sem isso, criar e
+      // apagar missões em sequência rendia XP sem fim.
+      allow delete: if logado() && resource.data.get('creatorUid', '') == request.auth.uid
+        && resource.data.get('xpCriacao', '') != 'creditado'
+        && resource.data.get('xpLideranca', '') != 'creditado';
 
       function dadosMissao() {
         return get(/databases/$(database)/documents/missoes/$(missao)).data;
@@ -529,6 +840,7 @@ service cloud.firestore {
         && request.resource.data.curtidas.size() == 0
         && request.resource.data.totalCurtidas == 0
         && request.resource.data.totalComentarios == 0
+        && request.resource.data.get('xpPublicacao', 'sem') in ['sem', 'creditado']
         && anexosOk(request.resource.data)
         // Enquete (opcional): 2 a 4 opções e nenhum voto ao nascer.
         && (!('enquete' in request.resource.data) || (
@@ -537,8 +849,13 @@ service cloud.firestore {
           && request.resource.data.enquete.votos.size() == 0
         ));
 
-      // Apagar: o autor ou um moderador.
-      allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin());
+      // Apagar: o autor (devolvendo, na mesma gravação, o XP que o post rendeu, senão
+      // publicar e apagar em laço rendia XP) ou um moderador.
+      allow delete: if logado() && (
+        (resource.data.autorUid == request.auth.uid
+          && (resource.data.get('xpPublicacao', '') != 'creditado'
+              || xpDebitado(meuPerfilAntes(), meuPerfilDepois(), xpDaAcao('publicar'))))
+        || ehAdmin());
 
       // Contador de comentários: sobe 1 só no mesmo lote em que o comentário "comentarioAlterado"
       // é criado, e desce 1 só no lote em que ele é apagado. Antes qualquer conta mexia no

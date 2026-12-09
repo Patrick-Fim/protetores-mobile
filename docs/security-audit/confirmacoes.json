@@ -33,20 +33,23 @@
   {
     "id": "F6a",
     "nome": "dar +50 XP a si mesmo (repetível sem limite de frequência)",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F6b",
     "nome": "conquistas falsas (missões concluídas, anéis, missões criadas)",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F6c",
     "nome": "pegar item da loja sem gastar XP",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F7",
@@ -58,26 +61,30 @@
   {
     "id": "F8a",
     "nome": "entrar numa missão já encerrada",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F8b",
     "nome": "concluir missão sem foto de comprovação",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F8c",
     "nome": "criador entrar na própria missão",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F9",
     "nome": "criar missão já colocando outras pessoas como membros",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F10",

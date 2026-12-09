@@ -21,8 +21,10 @@ const exists = (caminho, valor) => ({ function: 'exists', args: [{ exactValue: D
 const semBloqueio = (uid) => exists(`/bloqueios/${uid}`, false);
 const naoAdmin = (uid) => exists(`/admins/${uid}`, false);
 
-// Corrigidos depois da auditoria (P1, 09/12/2026): o mesmo ataque agora é BARRADO (DENY).
-const CORRIGIDOS = ['F1', 'F7', 'F12'];
+// Corrigidos depois da auditoria (P1 e P2, 09/12/2026): o mesmo ataque agora é BARRADO (DENY).
+// F6a/F6b/F6c contam como F6 (e F8a/b/c como F8).
+const CORRIGIDOS = ['F1', 'F6', 'F7', 'F8', 'F9', 'F12'];
+const achadoDe = (id) => id.replace(/[a-z]$/, '');
 
 // ---- Achados: o ataque PASSA (ALLOW), ou é barrado se já foi corrigido ----
 caso('F1', 'notificação falsa "missão aprovada" na caixa de outra pessoa', 'DENY',
@@ -33,21 +35,21 @@ caso('F3', 'listar stories (inclusive vencidos) sem login', 'ALLOW', op('list', 
 caso('F4', 'listar todos os perfis sem login', 'ALLOW', op('list', null, `/usuarios/${V}`));
 caso('F5', 'abrir pelo id um vídeo enviado em conversa privada, sem login', 'ALLOW', op('get', null, '/midias/m1'));
 const perfil = { nome: 'A', bio: '', anel: 'terra', xp: 100, xpPorPeriodo: { '2026-S50': 40, '2026-12': 90 }, xpGasto: 0, itens: [], concluidas: [], aneisConcluidos: [], missoesCriadas: 0 };
-caso('F6a', 'dar +50 XP a si mesmo (repetível sem limite de frequência)', 'ALLOW',
+caso('F6a', 'dar +50 XP a si mesmo (repetível sem limite de frequência)', 'DENY',
   op('update', A, `/usuarios/${A}`, { ...perfil, xp: 150, xpPorPeriodo: { '2026-S50': 90, '2026-12': 140 } }), perfil);
-caso('F6b', 'conquistas falsas (missões concluídas, anéis, missões criadas)', 'ALLOW',
+caso('F6b', 'conquistas falsas (missões concluídas, anéis, missões criadas)', 'DENY',
   op('update', A, `/usuarios/${A}`, { ...perfil, concluidas: ['m1', 'm2', 'm3'], aneisConcluidos: ['terra', 'fogo', 'agua', 'vento', 'coracao'], missoesCriadas: 999 }), perfil);
-caso('F6c', 'pegar item da loja sem gastar XP', 'ALLOW', op('update', A, `/usuarios/${A}`, { ...perfil, itens: ['moldura-lendaria'], molduraEquipada: 'moldura-lendaria' }), perfil);
+caso('F6c', 'pegar item da loja sem gastar XP', 'DENY', op('update', A, `/usuarios/${A}`, { ...perfil, itens: ['moldura-ouro'], molduraEquipada: 'moldura-ouro' }), perfil);
 const post = { autorUid: V, texto: 'post da vítima', curtidas: [], totalCurtidas: 0, totalComentarios: 0, denunciadoPor: [] };
 caso('F7', 'marcar post como denunciado sem criar a denúncia (some da fila de moderação)', 'DENY',
   op('update', A, '/posts/p1', { ...post, denunciadoPor: [A] }), post, [naoAdmin(A), exists(`/denunciasConteudo/post_p1_${A}`, false)]);
 const missaoEncerrada = { creatorUid: V, participantIds: [], participants: 0, acesso: 'aberta', concluidoPor: [], comprovacoes: {}, status: 'Concluída', prazo: '2020-01-01' };
-caso('F8a', 'entrar numa missão já encerrada', 'ALLOW', op('update', A, '/missoes/M1', { ...missaoEncerrada, participantIds: [A], participants: 1 }), missaoEncerrada);
+caso('F8a', 'entrar numa missão já encerrada', 'DENY', op('update', A, '/missoes/M1', { ...missaoEncerrada, participantIds: [A], participants: 1 }), missaoEncerrada);
 const missaoComA = { ...missaoEncerrada, status: 'Ativa', prazo: null, participantIds: [A], participants: 1 };
-caso('F8b', 'concluir missão sem foto de comprovação', 'ALLOW', op('update', A, '/missoes/M1', { ...missaoComA, concluidoPor: [A] }), missaoComA);
-caso('F8c', 'criador entrar na própria missão', 'ALLOW',
+caso('F8b', 'concluir missão sem foto de comprovação', 'DENY', op('update', A, '/missoes/M1', { ...missaoComA, concluidoPor: [A] }), missaoComA);
+caso('F8c', 'criador entrar na própria missão', 'DENY',
   op('update', V, '/missoes/M1', { ...missaoComA, participantIds: [A, V], participants: 2 }), missaoComA);
-caso('F9', 'criar missão já colocando outras pessoas como membros', 'ALLOW',
+caso('F9', 'criar missão já colocando outras pessoas como membros', 'DENY',
   op('create', A, '/missoes/M2', { creatorUid: A, title: 't', participantIds: [V, X], participants: 2, aprovados: [V], concluidoPor: [] }));
 const par = [A, V].sort().join('_');
 caso('F10', 'mensagem com "publicação compartilhada" forjada em nome de outra pessoa', 'ALLOW',
@@ -89,7 +91,7 @@ caso('S16', 'apagar mensagem de outra pessoa', 'DENY', op('update', A, `/convers
     nome: casos[i].nome,
     esperado: casos[i].esperado,
     confirmado: r.state === 'SUCCESS',
-    ...(CORRIGIDOS.includes(casos[i].id) ? { corrigido: true } : {}),
+    ...(CORRIGIDOS.includes(achadoDe(casos[i].id)) ? { corrigido: true } : {}),
   }));
   saida.forEach((s) => console.log(`${s.confirmado ? 'confirmado' : 'NAO CONFIRMADO'}  ${s.id.padEnd(4)} [${s.esperado === 'ALLOW' ? 'ataque passa ' : 'ataque barrado'}]${s.corrigido ? ' (corrigido)' : ''} ${s.nome}`));
   if (process.argv[4]) fs.writeFileSync(process.argv[4], JSON.stringify(saida, null, 2));

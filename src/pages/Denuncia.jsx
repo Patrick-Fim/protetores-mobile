@@ -118,7 +118,7 @@ export default function Denuncia() {
     try {
       setSubmitting(true);
       const resposta = await criarMissao(formData, capa, perfil);
-      setPerfil(resposta.perfil);
+      if (resposta.perfil) setPerfil(resposta.perfil);
 
       setCelebracao({
         id: resposta.missao.id,
@@ -127,7 +127,7 @@ export default function Denuncia() {
         xp: resposta.xpGanho,
       });
       setSuccessMessage(
-        `Sua denúncia foi registrada com sucesso e enviada para o painel de missões! +${resposta.xpGanho} XP`
+        `Sua denúncia foi registrada com sucesso e enviada para o painel de missões!${resposta.xpGanho ? ` +${resposta.xpGanho} XP` : ''}`
       );
       setFormData({
         ...ESTADO_INICIAL,

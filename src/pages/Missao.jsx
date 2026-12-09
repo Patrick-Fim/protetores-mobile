@@ -238,10 +238,10 @@ export default function Missao() {
     try {
       setSalvando(true);
       const resposta = await encerrarMissao(id, dados.missao);
-      setPerfil(resposta.perfil);
+      if (resposta.perfil) setPerfil(resposta.perfil);
       await carregar();
       setConfirmandoEncerrar(false);
-      mostrarToast('success', `Missão encerrada! Ela agora está em Concluídas. +${resposta.xpGanho} XP`);
+      mostrarToast('success', `Missão encerrada! Ela agora está em Concluídas.${resposta.xpGanho ? ` +${resposta.xpGanho} XP` : ''}`);
     } catch (err) {
       mostrarToast('error', err.message);
     } finally {

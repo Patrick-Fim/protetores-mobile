@@ -141,10 +141,12 @@ export default function CelebracaoAnel({ anel, titulo, xp, onFim }) {
           <h2 className="mt-2 text-2xl font-black text-foreground">Missão criada!</h2>
           <p className="mt-2 line-clamp-2 text-sm text-foreground-muted">“{titulo}”</p>
 
-          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-accent/10 px-4 py-1.5 text-sm font-bold text-accent-text">
-            <FaCircleCheck aria-hidden="true" />
-            +{xp} XP
-          </p>
+          {xp > 0 && (
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-accent/10 px-4 py-1.5 text-sm font-bold text-accent-text">
+              <FaCircleCheck aria-hidden="true" />
+              +{xp} XP
+            </p>
+          )}
 
           <button
             type="button"

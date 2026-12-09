@@ -1,11 +1,9 @@
 // Feed da comunidade: publicações com texto e/ou imagem, curtidas e comentários.
 // Coleção "posts" e subcoleção "posts/{id}/comentarios" (ver firestore.rules.feed na raiz).
 import {
-  addDoc,
   arrayRemove,
   arrayUnion,
   collection,
-  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -21,10 +19,9 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { auth } from './firebaseAuth';
-import { enviarImagem, apagarImagem, ganharXp, enviarMensagem } from './servicos';
+import { enviarImagem, apagarImagem, enviarMensagem, publicarComXp, apagarPostComXp } from './servicos';
 import { apagarMidia, midiasDe } from './midias';
 import { gifValido } from './gifs';
-import { XP } from './gamificacao';
 import { FORMATO_DATA_URL } from './imagens';
 import { notificar } from './notificacoes';
 import { ehVerificado } from './ligas';
@@ -180,7 +177,9 @@ export async function publicarPost({ texto, imagem, midias = [], figurinha = nul
 
   const imagemId = imagem ? await enviarImagem(imagem, 'chat') : null;
   const marcados = mencoesValidas(conteudo, mencoes);
-  const novo = await addDoc(collection(db, 'posts'), {
+  // O id vem antes para o post e o XP serem gravados juntos (ver publicarComXp).
+  const novo = doc(collection(db, 'posts'));
+  const perfilAtualizado = await publicarComXp(novo, {
     ...autorDe(usuario, perfil),
     texto: conteudo,
     hashtags: extrairHashtags(conteudo),
@@ -199,7 +198,7 @@ export async function publicarPost({ texto, imagem, midias = [], figurinha = nul
     criadoEm: new Date().toISOString(),
   });
   avisarMencionados(marcados, novo.id, conteudo);
-  return ganharXp(XP.publicar).catch(() => null);
+  return perfilAtualizado;
 }
 
 // O autor corrige o texto da publicação (as #tags acompanham).
@@ -249,11 +248,11 @@ export async function votarEnquete(post, indice) {
 export async function apagarPost(post) {
   const usuario = usuarioAtual();
   if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode apagar esta publicação.');
-  await deleteDoc(doc(db, 'posts', post.id));
+  // Apagar devolve o XP ganho ao publicar, na mesma gravação (evita publicar e apagar só pelo XP).
+  const perfilAtualizado = await apagarPostComXp(doc(db, 'posts', post.id));
   if (post.imagemId) await apagarImagem(post.imagemId);
   for (const m of midiasDe(post)) await apagarMidia(m.id);
-  // Apagar devolve o XP ganho ao publicar (evita publicar e apagar só pelo XP).
-  return ganharXp(-XP.publicar).catch(() => null);
+  return perfilAtualizado;
 }
 
 // Resumo da publicação que vai dentro de uma mensagem do chat (cartão clicável).

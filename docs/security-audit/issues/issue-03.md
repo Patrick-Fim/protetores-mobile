@@ -1,30 +1,30 @@
-# [Segurança] Mensagens aceitam "publicação compartilhada" e citação forjadas em nome de outra pessoa
+# [Segurança] Ativar App Check e restringir chaves de cliente (Firebase e GIPHY)
 
-**Labels sugeridas:** security, severity: low
-**Achados:** F10, F11
+**Labels sugeridas:** security, severity: info
+**Achados:** F13, F14, F5
 
 ## Descrição
-O cartão de "publicação compartilhada" (`post`) e a citação de resposta (`resposta`) de uma mensagem são desenhados com dados escritos pelo próprio remetente. Dá para mostrar "Fulano publicou X", com nome e foto de outra pessoa, sem esse post existir. O id do post também entra no link sem `encodeURIComponent`.
+A apiKey web do Firebase está no código e no bundle. Isso é esperado, porque ela não é segredo, mas **não há App Check**: qualquer script usa o projeto como se fosse o app, o que torna práticos os abusos das outras issues. A futura `VITE_GIPHY_KEY` também irá para o bundle. Mídias de conversas privadas abrem por id sem login.
 
-**Por que é explorável:** as regras de mensagem (conversa, time e missão) não validam `post` nem `resposta`.
+**Por que importa:** sem App Check, as regras são a única barreira contra automação, e não existe limite de volume.
 
 ## Evidência
-- `firestore.rules:257-262` (conversas), `214-218` (missão) e `272-276` (time): `post`/`resposta` sem validação.
-- `src/components/BolhaMensagem.jsx:182`:
-~~~
-to={`/post?id=${mensagem.post.id}`}
-~~~
-- `src/components/BolhaMensagem.jsx:197-200`: nome, foto e texto vêm da mensagem.
+- `src/lib/firebase.js:10-17` (`firebaseConfig`); nenhum `initializeAppCheck` em `src/`
+- `src/lib/gifs.js:7` e `:28`
+- `firestore.rules:782`, `795-797` e `815-816` (`allow get: if true`)
 
 ## Impacto
-Desinformação e falsificação de autoria dentro dos chats.
+Automação de spam e trapaça. Uso da chave do GIPHY por terceiros. Vazamento de mídia privada se o id for repassado.
 
 ## Sugestão de correção
-- Guardar só `post.id` e `resposta.id` e desenhar o cartão a partir do documento real. Ou validar nas regras com `get(/posts/$(post.id))` que `autorUid` e `texto` batem.
-- `encodeURIComponent(mensagem.post.id)` no link.
+- Ativar App Check: reCAPTCHA Enterprise no web, Play Integrity no Android (`@capacitor-firebase/app-check` ou equivalente) e "enforce" no Firestore.
+- Restringir a apiKey no Google Cloud Console (referenciadores HTTP dos 2 domínios + app Android).
+- Chave do GIPHY com domínio restrito.
+- Avaliar exigir login para `get` em `midias`.
 
 ## Critérios de aceite
-- [ ] Mensagem com `post` de um post inexistente (ou com autor diferente) é recusada ou não é exibida como publicação.
-- [ ] Link do cartão usa o id codificado.
+- [ ] App Check em modo enforce no Firestore, com web e Android funcionando.
+- [ ] apiKey restrita aos domínios e ao app.
+- [ ] Requisição ao Firestore sem token do App Check é recusada.
 
 _Achado da auditoria de segurança de 09/12/2026 (relatório em docs/security-audit/). Confirmado no simulador de regras do Firebase: node docs/security-audit/confirmar-achados.cjs firestore.rules protetores-da-terra-c5f97_

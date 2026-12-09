@@ -68,7 +68,7 @@ export const achados = [
   {
     id: 'F1', cat: 1, sev: 'media',
     correcao: {
-      local: 'firestore.rules:312-422 · src/lib/notificacoes.js:35-61 · src/lib/feed.js:39-43 · 334-340',
+      local: 'firestore.rules:623-733 · src/lib/notificacoes.js:35-61 · src/lib/feed.js:36-40 · 333-339',
       texto: 'Cada aviso agora tem id fixo (um por ação) e só nasce de uma ação real, conferida no banco: a curtida está no post, o comentário existe e é de quem avisa, o pedido de amizade está pendente, quem aprova é o líder da missão etc. (avisoDeAcaoReal). O texto tem de ser o do próprio conteúdo e campos extras são recusados. Validado no simulador: 13 fluxos do app passam e 13 ataques são barrados.',
     },
     titulo: 'Qualquer conta grava notificações na caixa de qualquer pessoa, sem limite e com conteúdo inventado',
@@ -87,7 +87,7 @@ export const achados = [
   {
     id: 'F2', cat: 1, sev: 'baixa',
     titulo: 'Presença e "visto por último" legíveis por qualquer conta, não só por amigos',
-    local: 'firestore.rules:306-307 · src/lib/presenca.js:66',
+    local: 'firestore.rules:617-618 · src/lib/presenca.js:66',
     trecho: `// firestore.rules
 match /presenca/{uid} {
   allow read: if logado();
@@ -100,7 +100,7 @@ match /presenca/{uid} {
   {
     id: 'F3', cat: 1, sev: 'baixa',
     titulo: 'Stories "que somem em 24 h" continuam públicos depois de vencer, inclusive sem login',
-    local: 'firestore.rules:425-427 · src/lib/stories.js:43',
+    local: 'firestore.rules:736-738 · src/lib/stories.js:43',
     trecho: `// firestore.rules
 // ---------- Stories (somem em 24 horas) ----------
 match /stories/{story} {
@@ -114,18 +114,18 @@ const consulta = query(collection(db, 'stories'), where('expiraEm', '>', Date.no
   {
     id: 'F4', cat: 1, sev: 'info',
     titulo: 'Todos os perfis podem ser listados sem login',
-    local: 'firestore.rules:92-94',
+    local: 'firestore.rules:142-144',
     trecho: `match /usuarios/{uid} {
   // Perfis são públicos (ranking, membros). Não guardamos e-mail aqui.
   allow read: if true;`,
     porque:
-      'É uma escolha de produto (ranking público) e o e-mail não fica no perfil (create/update recusam o campo email, linhas 103 e 111). Ainda assim, qualquer pessoa baixa a base inteira de perfis com nome, cidade, último acesso e histórico de missões, o que facilita F1 e F2.',
+      'É uma escolha de produto (ranking público) e o e-mail não fica no perfil (create/update recusam o campo email, linhas 151 e 164). Ainda assim, qualquer pessoa baixa a base inteira de perfis com nome, cidade, último acesso e histórico de missões, o que facilita F1 e F2.',
     condicoes: 'Nenhuma.',
   },
   {
     id: 'F5', cat: 1, sev: 'info',
     titulo: 'Vídeos e fotos de conversas privadas abrem para qualquer um que tenha o id',
-    local: 'firestore.rules:471 · 484-486 · 504-505',
+    local: 'firestore.rules:782 · 795-797 · 815-816',
     trecho: `match /imagens/{imagem} {
   allow get: if true;
 match /midias/{midia} {
@@ -138,9 +138,13 @@ match /midias/{midia} {
   },
   {
     id: 'F6', cat: 2, sev: 'media',
+    correcao: {
+      local: 'firestore.rules:62-120 · 142-353 · 843 · 852-858 · src/lib/servicos.js:110-161 · 192-307 · 477 · 527 · 548 · src/lib/feed.js:181-201 · 252',
+      texto: 'Sem servidor (plano gratuito), cada ganho de XP agora precisa da ação real gravada na mesma operação: o acesso do dia só vale com a data de hoje (Brasília) e a sequência certa; entrar e concluir missão, com o próprio uid entrando na lista; registrar e encerrar, com a marca da missão passando de "pendente" para "creditado" (cada missão rende uma vez); publicar, com o post criado junto. Excluir missão ou post exige devolver o XP no mesmo lote. Conquistas só sobem com a ação correspondente, e a loja confere nas regras o preço exato, o saldo e o nível mínimo (tabela igual à do app, conferida pelo script testar-correcoes-p2.cjs). Validado no simulador: 85 testes, com 37 fluxos do app passando e 48 ataques barrados.',
+    },
     titulo: 'XP, ranking, conquistas e loja são calculados no navegador e o banco aceita valores forjados',
-    local: 'firestore.rules:105-118 · src/lib/servicos.js:81-86 · src/lib/loja.js:54-60',
-    trecho: `// firestore.rules:105-107
+    local: 'firestore.rules:102-115 · src/lib/servicos.js:81-86 · src/lib/loja.js:54-60',
+    trecho: `// firestore.rules:102-104
 // O XP só pode mudar aos poucos (no máximo +50 por vez), dificultando trapaça.
 allow update: if logado() && request.auth.uid == uid
   && request.resource.data.get('xp', 0) - resource.data.get('xp', 0) <= 50
@@ -155,7 +159,7 @@ const mudancas = { itens: [...itens, item.id], xpGasto: (dados.xpGasto || 0) + i
   {
     id: 'F7', cat: 2, sev: 'media',
     correcao: {
-      local: 'firestore.rules:24-33 · 589 · 614',
+      local: 'firestore.rules:24-33 · 906 · 931',
       texto: 'soMinhaDenuncia(tipo, alvoId) exige o documento denunciasConteudo/{tipo}_{id}_{uid}: a marca só vale junto com o registro que aparece na fila da moderação. O app já gravava o registro antes da marca, então nada mudou para quem denuncia de verdade.',
     },
     titulo: 'Três contas escondem qualquer post ou comentário sem passar pela fila da moderação',
@@ -177,8 +181,12 @@ if (ref) await updateDoc(ref, { denunciadoPor: arrayUnion(usuario.uid) }); // :7
   },
   {
     id: 'F8', cat: 2, sev: 'baixa',
+    correcao: {
+      local: 'firestore.rules:375-434 · 436-490',
+      texto: 'Entrar só em missão aberta (não encerrada e dentro do prazo) e nunca na própria; concluir exige estar inscrito e uma foto de comprovação enviada pela própria pessoa; o dono edita, encerra e responde pedidos, mas não mexe em quem entrou ou concluiu. O app já seguia essas regras, então nada muda para quem usa normalmente.',
+    },
     titulo: 'Regras de missão (encerrada, criador, foto de comprovação) existem só no app',
-    local: 'src/lib/servicos.js:453 · 465 · 473 · src/lib/missoes.js:17 · firestore.rules:133-183',
+    local: 'src/lib/servicos.js:453 · 465 · 473 · src/lib/missoes.js:17 · firestore.rules:130-180',
     trecho: `// src/lib/servicos.js (só no navegador)
 // :453
 if (acao === 'concluir' && !foto) throw new Error('Envie uma foto mostrando a missão feita.');
@@ -186,7 +194,7 @@ if (acao === 'concluir' && !foto) throw new Error('Envie uma foto mostrando a mi
 if (missao.creatorUid === uid) throw new Error('Você registrou esta missão; ela é para outros...');
 // :473
 if (!aceitaProtetores(missao)) throw new Error('Esta missão não aceita mais novos protetores.');
-// firestore.rules:180-182: a foto só é conferida SE o campo comprovacoes mudar
+// firestore.rules:177-179: a foto só é conferida SE o campo comprovacoes mudar
 return !('comprovacoes' in request.resource.data.diff(resource.data).affectedKeys()) || ...`,
     porque:
       'Gravando direto no banco, uma conta entra em missão já encerrada ou vencida, o criador entra na própria missão, e qualquer participante se marca como concluído sem foto. Somado a F6, infla estatísticas e conquistas.',
@@ -194,8 +202,12 @@ return !('comprovacoes' in request.resource.data.diff(resource.data).affectedKey
   },
   {
     id: 'F9', cat: 3, sev: 'baixa',
+    correcao: {
+      local: 'firestore.rules:362-371',
+      texto: 'A missão nasce vazia: status "Análise", sem inscritos, aprovados, concluídos, pedidos ou comprovações, e com o XP do registro "pendente". Só a própria pessoa se inscreve (ou pede para entrar).',
+    },
     titulo: 'Missão pode nascer com outras pessoas já inscritas, aprovadas ou concluídas',
-    local: 'firestore.rules:125-126',
+    local: 'firestore.rules:122-123',
     trecho: `// Quem cria vira o dono.
 allow create: if logado() && request.resource.data.creatorUid == request.auth.uid;`,
     porque:
@@ -205,8 +217,8 @@ allow create: if logado() && request.resource.data.creatorUid == request.auth.ui
   {
     id: 'F10', cat: 3, sev: 'baixa',
     titulo: 'Mensagens aceitam "publicação compartilhada" e citação forjadas em nome de outra pessoa',
-    local: 'firestore.rules:257-262 · src/lib/servicos.js:585-587 · src/components/BolhaMensagem.jsx:180-200',
-    trecho: `// firestore.rules:257-262: post e resposta não são conferidos
+    local: 'firestore.rules:568-573 · src/lib/servicos.js:696-698 · src/components/BolhaMensagem.jsx:180-200',
+    trecho: `// firestore.rules:568-573: post e resposta não são conferidos
 allow create: if saoAmigos() && ... && request.resource.data.autorUid == request.auth.uid
   && request.resource.data.texto is string && ... && anexosOk(request.resource.data);
 // src/components/BolhaMensagem.jsx: o cartão usa os dados gravados na própria mensagem
@@ -214,7 +226,7 @@ allow create: if saoAmigos() && ... && request.resource.data.autorUid == request
 <span className="truncate">{mensagem.post.autorNome}</span>                           // :198
 {mensagem.post.texto && <span ...>{mensagem.post.texto}</span>}                      // :200`,
     porque:
-      'O cartão de "publicação compartilhada" e a citação de resposta são desenhados a partir de dados que o remetente escreve. Dá para mostrar "Fulano publicou X", com nome e foto de outra pessoa, sem esse post existir. O mesmo vale para os chats do time e das missões (regras nas linhas 214-218 e 272-276).',
+      'O cartão de "publicação compartilhada" e a citação de resposta são desenhados a partir de dados que o remetente escreve. Dá para mostrar "Fulano publicou X", com nome e foto de outra pessoa, sem esse post existir. O mesmo vale para os chats do time e das missões (regras nas linhas 525-529 e 583-587).',
     condicoes: 'Precisa ser amigo, membro do time ou membro da missão da vítima.',
   },
   {
@@ -229,7 +241,7 @@ allow create: if saoAmigos() && ... && request.resource.data.autorUid == request
   {
     id: 'F12', cat: 3, sev: 'baixa',
     correcao: {
-      local: 'firestore.rules:543-558 · 568 · 593-601 · 620-622 · src/lib/feed.js:331 · 366 · src/lib/moderacao.js:151',
+      local: 'firestore.rules:860-875 · 885 · 910-918 · 937-939 · src/lib/feed.js:330 · 365 · src/lib/moderacao.js:151',
       texto: 'O contador só sobe 1 no mesmo lote em que o comentário (comentarioAlterado) é criado e só desce 1 no lote em que ele é apagado; criar ou apagar comentário também exige o contador acompanhando. Assim o número bate com os comentários reais e não dá para inflar apagando e recriando.',
     },
     titulo: 'Qualquer conta altera o contador de comentários de qualquer post',
@@ -252,7 +264,7 @@ allow create: if saoAmigos() && ... && request.resource.data.autorUid == request
   projectId: "protetores-da-terra-c5f97",
   ...`,
     porque:
-      'A apiKey do Firebase Web não é segredo (ela identifica o projeto e vai para todo navegador). O risco vem de, sem App Check e sem restrição da chave, qualquer script usar o projeto como se fosse o app: é isso que torna práticos F1, F6, F7 e F12. Não há initializeAppCheck no código.',
+      'A apiKey do Firebase Web não é segredo (ela identifica o projeto e vai para todo navegador). O risco vem de, sem App Check e sem restrição da chave, qualquer script usar o projeto como se fosse o app: foi isso que tornou práticos F1, F6, F7 e F12 (já fechados nas regras) e é o que ainda permite repetir ações reais com contas descartáveis. Não há initializeAppCheck no código.',
     condicoes: 'Informativo: a proteção real são as regras e o App Check.',
   },
   {
@@ -269,31 +281,31 @@ const params = new URLSearchParams({ api_key: CHAVE, ... }); // :28`,
 
 // Verificado e correto (com evidência). "S" = confirmado no simulador de regras.
 export const pontosFortes = [
-  { cat: 1, titulo: 'Conversas privadas isoladas por amizade aceita', evidencia: 'firestore.rules:250-256: saoAmigos() exige o uid no par e amizades/{par}.status == "aceita" (S1).' },
-  { cat: 1, titulo: 'Notificações, bloqueios, salvos e figurinhas só para o dono', evidencia: 'firestore.rules:283-303 e 409-413: request.auth.uid == uid (S2, S10).' },
-  { cat: 1, titulo: 'Chat de missão só para membros e e-mail do denunciante só para o dono', evidencia: 'firestore.rules:199-220: ehMembro(); 207-208: contatos só do creatorUid (S8, S11).' },
-  { cat: 1, titulo: 'Fotos e vídeos não podem mais ser listados em massa', evidencia: 'firestore.rules:471 e 486: só get por id, sem list (S12). Corrigido no commit a92ea88.' },
-  { cat: 2, titulo: 'Todos os gates de moderador do app têm a regra equivalente', evidencia: 'useEhAdmin (moderacao.js:92) ↔ ehAdmin() (rules:14-16): fila de denúncias (rules:464, S6), remoção de post/comentário/story/mídia (rules:541, 620-622, 435, 478, 502, 516, S3, S5), limpar denúncias (rules:35-39).' },
-  { cat: 2, titulo: 'Ninguém vira moderador pelo app', evidencia: 'firestore.rules:451-454: admins/{uid} só tem leitura do próprio documento; nenhuma regra de escrita (S7).' },
-  { cat: 2, titulo: 'Entrar e concluir missão: cada um só por si mesmo', evidencia: 'firestore.rules:157-177: soEuEntrei/soEuConclui (S14). Corrigido no commit a92ea88.' },
-  { cat: 3, titulo: 'Toda edição e exclusão por id exige posse', evidencia: 'posts (rules:541, 585-588, S3, S4), comentários (620-622, S5), mensagens (74-79, S16), stories (435), imagens (478), mídias (498-502, 516), perfis (106, S9), missões (131-132, 193), amizades (240-246, S13).' },
-  { cat: 3, titulo: 'Curtidas, votos, visualizações e reações: só o próprio uid', evidencia: 'firestore.rules:563-567, 569-582, 81-84, 437-447 (diff restrito a request.auth.uid).' },
+  { cat: 1, titulo: 'Conversas privadas isoladas por amizade aceita', evidencia: 'firestore.rules:561-567: saoAmigos() exige o uid no par e amizades/{par}.status == "aceita" (S1).' },
+  { cat: 1, titulo: 'Notificações, bloqueios, salvos e figurinhas só para o dono', evidencia: 'firestore.rules:594-614 e 720-724: request.auth.uid == uid (S2, S10).' },
+  { cat: 1, titulo: 'Chat de missão só para membros e e-mail do denunciante só para o dono', evidencia: 'firestore.rules:510-531: ehMembro(); 518-519: contatos só do creatorUid (S8, S11).' },
+  { cat: 1, titulo: 'Fotos e vídeos não podem mais ser listados em massa', evidencia: 'firestore.rules:782 e 797: só get por id, sem list (S12). Corrigido no commit a92ea88.' },
+  { cat: 2, titulo: 'Todos os gates de moderador do app têm a regra equivalente', evidencia: 'useEhAdmin (moderacao.js:92) ↔ ehAdmin() (rules:14-16): fila de denúncias (rules:775, S6), remoção de post/comentário/story/mídia (rules:854-858, 937-939, 746, 789, 813, 827, S3, S5), limpar denúncias (rules:35-39).' },
+  { cat: 2, titulo: 'Ninguém vira moderador pelo app', evidencia: 'firestore.rules:762-765: admins/{uid} só tem leitura do próprio documento; nenhuma regra de escrita (S7).' },
+  { cat: 2, titulo: 'Entrar e concluir missão: cada um só por si mesmo', evidencia: 'firestore.rules:456-490: soEuEntrei/soEuConclui (S14). Corrigido no commit a92ea88; prazo, criador e foto conferidos desde a P2.' },
+  { cat: 3, titulo: 'Toda edição e exclusão por id exige posse', evidencia: 'posts (rules:854-858, 902-905, S3, S4), comentários (937-939, S5), mensagens (124-129, S16), stories (746), imagens (789), mídias (809-813, 827), perfis (160, S9), missões (375-385, 502-504), amizades (551-557, S13).' },
+  { cat: 3, titulo: 'Curtidas, votos, visualizações e reações: só o próprio uid', evidencia: 'firestore.rules:880-884, 886-899, 131-134, 748-758 (diff restrito a request.auth.uid).' },
   { cat: 4, titulo: 'Nenhum segredo real no código nem no histórico', evidencia: 'Varredura dos arquivos versionados e dos 75 commits: só a apiKey web do Firebase. Nenhum .env, keystore, service account ou chave privada jamais commitado; .env no .gitignore (linha 16).' },
   { cat: 4, titulo: 'Bundle sem segredos e sem source maps', evidencia: 'Bundle no ar (index-TmFvhjc6.js): só a apiKey pública. dist/ sem arquivos .map (o .map responde o index.html do SPA).' },
   { cat: 5, titulo: 'Nenhum ponto de injeção de HTML ou código', evidencia: '0 ocorrências de innerHTML, dangerouslySetInnerHTML, insertAdjacentHTML, document.write, eval e new Function em src/. Não há markdown nem HTML de usuário.' },
   { cat: 5, titulo: 'Links e mapa montados com escape', evidencia: 'TextoComTags.jsx:24 e perfis.js:60 usam encodeURIComponent; MapaMissoes.jsx:22 e 91 escapam o HTML do Leaflet; Login.jsx:53-55 bloqueia redirecionamento externo.' },
-  { cat: 5, titulo: 'GIFs e imagens validados no banco e na tela', evidencia: 'firestore.rules:45-60 e 477 (só GIPHY e data:image sem SVG); BolhaMensagem.jsx:46 e 51, PostCard.jsx:234, Post.jsx:215, servicos.js:297 (S15).' },
+  { cat: 5, titulo: 'GIFs e imagens validados no banco e na tela', evidencia: 'firestore.rules:45-60 e 788 (só GIPHY e data:image sem SVG); BolhaMensagem.jsx:46 e 51, PostCard.jsx:234, Post.jsx:215, servicos.js:403 (S15).' },
   { cat: 5, titulo: 'CSP e cabeçalhos de segurança no site', evidencia: "firebase.json:28-43: script-src 'self', object-src 'none', frame-ancestors 'none', nosniff, X-Frame-Options DENY; HSTS do Firebase Hosting." },
 ];
 
 export const fracos = [
   {
-    titulo: 'Regras de negócio que só existem no navegador',
-    texto: 'As regras garantem posse (ninguém mexe no que é do outro), mas não as regras do jogo: XP, conquistas, loja e missões encerradas são decididas em JavaScript (F6, F8, F9). Sem backend, quem chama o Firestore direto pula essas checagens.',
+    titulo: 'Regras do jogo sem servidor',
+    texto: 'Desde a P2, XP, conquistas, loja e missões são conferidos nas regras do banco (cada ganho de XP precisa da ação real gravada junto). Sem backend, porém, a mesma lógica vive no app e nas regras, e os dois precisam mudar juntos (testar-correcoes-p2.cjs confere as tabelas de preço e XP). Perfis inflados antes da correção não foram zerados.',
   },
   {
     titulo: 'Automação por script sem barreira extra',
-    texto: 'Sem App Check (F13) e com cadastro aberto, qualquer pessoa usa o banco como se fosse o app; as regras são a única barreira e não limitam frequência. É o que torna práticos F6 e F8. (Notificações, denúncias e contador de comentários já foram fechados na P1.)',
+    texto: 'Sem App Check (F13) e com cadastro aberto, qualquer pessoa usa o banco como se fosse o app; as regras são a única barreira e não limitam frequência. Notificações, denúncias, contador de comentários, XP e missões já foram fechados nas P1 e P2; o que sobra é repetir ações reais (entrar e concluir missões, publicar) com contas descartáveis para somar XP.',
   },
   {
     titulo: 'Metadados mais expostos do que o app promete',
@@ -313,12 +325,13 @@ export const recomendacoes = [
     ],
   },
   {
-    p: 'P2', prazo: 'Curto prazo',
-    titulo: 'Levar as regras de negócio para o servidor',
+    p: 'P2', prazo: 'Concluída em 09/12/2026',
+    concluida: true,
+    titulo: 'Levar as regras de negócio para as regras do banco',
     itens: [
-      'F6/F8: mover XP, conquistas e loja para Cloud Functions (exige o plano Blaze). No plano gratuito: tabela de preços nas regras (xpGasto sobe exatamente o preço do item novo), limite de frequência de XP (campo xpEm == request.time e intervalo mínimo) e campos de conquista só alteráveis junto com a ação correspondente.',
-      'F8: nas regras de missão, recusar entrada com status "Concluída"/prazo vencido e do próprio creatorUid, e exigir comprovacoes[uid].imagemId ao entrar em concluidoPor.',
-      'F9: na criação de missão, exigir participantIds, aprovados, concluidoPor e pedidos vazios.',
+      'F6 (feito): cada ganho de XP vem junto com a ação real que o justifica, na mesma gravação (acesso do dia, entrar, concluir, registrar e encerrar missão, publicar), e excluir devolve o XP. Conquistas só sobem com a ação correspondente; a loja confere preço, saldo e nível. Tudo no plano gratuito, sem Cloud Functions.',
+      'F8 (feito): entrar só em missão aberta e no prazo, nunca na própria; concluir exige foto enviada pela própria pessoa; o dono não mexe em quem entrou ou concluiu.',
+      'F9 (feito): a missão nasce vazia (participantIds, aprovados, concluidoPor, pedidos e comprovacoes vazios, status "Análise").',
     ],
   },
   {
@@ -347,81 +360,6 @@ const RODAPE_ISSUE = '_Achado da auditoria de segurança de 09/12/2026 (relatór
 
 export const issues = [
   {
-    titulo: '[Segurança] XP, ranking, conquistas e loja podem ser manipulados pelo próprio usuário',
-    labels: ['security', 'severity: medium'],
-    achados: ['F6'],
-    corpo: `## Descrição
-XP, conquistas e compras da loja são calculados no navegador. A regra do perfil limita cada gravação a +50 XP, mas não a frequência, e aceita qualquer valor nos campos de conquista e na lista de itens.
-
-**Por que é explorável:** gravando direto no Firestore, uma conta repete +50 XP em laço (topo dos rankings geral, semanal e mensal), escreve conquistas que não tem (\`concluidas\`, \`aneisConcluidos\`, \`missoesCriadas\`...) e adiciona itens da loja sem aumentar \`xpGasto\`.
-
-## Evidência
-- \`firestore.rules:105-118\`
-~~~
-allow update: if logado() && request.auth.uid == uid
-  && request.resource.data.get('xp', 0) - resource.data.get('xp', 0) <= 50
-  ...
-  && request.resource.data.get('itens', []).size() <= 40
-~~~
-- \`src/lib/loja.js:54-58\`: preço e nível conferidos só no app.
-- \`src/lib/servicos.js:81-86\`: \`aplicarXp\` roda no navegador.
-
-## Impacto
-Ranking e gamificação sem valor de verdade. Itens pagos com XP saem de graça.
-
-## Sugestão de correção
-- Ideal: Cloud Functions (plano Blaze) concedem XP e conquistas a partir das ações reais. As regras passam a recusar esses campos vindos do cliente.
-- No plano gratuito:
-  - tabela de preços nas regras: o item novo de \`itens\` exige que \`xpGasto\` suba exatamente o preço dele;
-  - limite de frequência: \`xpEm == request.time\` e \`request.time > resource.data.xpEm + duration.value(5, 's')\` quando o XP muda;
-  - campos de conquista só mudam junto com a ação correspondente (ex.: \`concluidas\` só cresce no mesmo lote em que \`missoes/{id}.concluidoPor\` recebe o uid, via \`getAfter\`).
-
-## Critérios de aceite
-- [ ] Gravar +50 XP duas vezes seguidas por script é recusado.
-- [ ] Adicionar item à loja sem o aumento correspondente de \`xpGasto\` é recusado.
-- [ ] Alterar \`concluidas\`/\`aneisConcluidos\` sem concluir a missão é recusado.
-- [ ] Os fluxos normais (publicar, check-in, missões, loja) continuam dando XP.
-
-${RODAPE_ISSUE}`,
-  },
-  {
-    titulo: '[Segurança] Regras de missão só no app: entrar em missão encerrada, concluir sem foto e inscrever terceiros',
-    labels: ['security', 'severity: low'],
-    achados: ['F8', 'F9'],
-    corpo: `## Descrição
-Várias regras das missões só existem em JavaScript:
-- entrar em missão encerrada ou vencida;
-- o criador entrar na própria missão;
-- concluir sem foto de comprovação;
-- criar missão já com outras pessoas em \`participantIds\`, \`aprovados\` ou \`concluidoPor\`.
-
-**Por que é explorável:** com gravações diretas no Firestore, a regra só confere que cada um entra/conclui por si mesmo (\`soEuEntrei\`/\`soEuConclui\`) e, na criação, apenas o \`creatorUid\`.
-
-## Evidência
-- \`src/lib/servicos.js:453\`, \`:465\`, \`:473\` e \`src/lib/missoes.js:17\`: checagens só no navegador.
-- \`firestore.rules:180-182\`: a foto só é conferida se \`comprovacoes\` mudar.
-- \`firestore.rules:125-126\`:
-~~~
-allow create: if logado() && request.resource.data.creatorUid == request.auth.uid;
-~~~
-
-## Impacto
-Estatísticas e conquistas infladas (soma com a issue de XP). Pessoas aparecem inscritas e ganham acesso ao chat de missões em que nunca entraram.
-
-## Sugestão de correção
-- Ao entrar: \`resource.data.get('status','') != 'Concluída'\`, \`request.auth.uid != resource.data.creatorUid\` e prazo não vencido.
-- Ao concluir: exigir \`request.resource.data.comprovacoes[request.auth.uid].imagemId is string\`.
-- Na criação: \`participantIds\`, \`aprovados\`, \`concluidoPor\` e \`pedidos\` vazios, e \`participants == 0\`.
-
-## Critérios de aceite
-- [ ] Entrar em missão "Concluída" por script é recusado.
-- [ ] Concluir sem \`comprovacoes[uid]\` é recusado.
-- [ ] Criar missão com terceiros em \`participantIds\` é recusado.
-- [ ] Criar, entrar e concluir pelo app continuam funcionando.
-
-${RODAPE_ISSUE}`,
-  },
-  {
     titulo: '[Segurança] Mensagens aceitam "publicação compartilhada" e citação forjadas em nome de outra pessoa',
     labels: ['security', 'severity: low'],
     achados: ['F10', 'F11'],
@@ -431,7 +369,7 @@ O cartão de "publicação compartilhada" (\`post\`) e a citação de resposta (
 **Por que é explorável:** as regras de mensagem (conversa, time e missão) não validam \`post\` nem \`resposta\`.
 
 ## Evidência
-- \`firestore.rules:257-262\` (conversas), \`214-218\` (missão) e \`272-276\` (time): \`post\`/\`resposta\` sem validação.
+- \`firestore.rules:568-573\` (conversas), \`525-529\` (missão) e \`583-587\` (time): \`post\`/\`resposta\` sem validação.
 - \`src/components/BolhaMensagem.jsx:182\`:
 ~~~
 to={\`/post?id=\${mensagem.post.id}\`}
@@ -463,9 +401,9 @@ ${RODAPE_ISSUE}`,
 **Por que é explorável:** as regras usam \`allow read: if logado()\` e \`allow read: if true\` sem restringir a listagem.
 
 ## Evidência
-- \`firestore.rules:306-307\` e \`src/lib/presenca.js:66\`
-- \`firestore.rules:425-427\` e \`src/lib/stories.js:43\`
-- \`firestore.rules:92-94\`
+- \`firestore.rules:617-618\` e \`src/lib/presenca.js:66\`
+- \`firestore.rules:736-738\` e \`src/lib/stories.js:43\`
+- \`firestore.rules:142-144\`
 
 ## Impacto
 Acompanhamento da rotina de qualquer pessoa, recuperação de stories que deveriam ter sumido e coleta em massa de perfis.
@@ -494,7 +432,7 @@ A apiKey web do Firebase está no código e no bundle. Isso é esperado, porque 
 ## Evidência
 - \`src/lib/firebase.js:10-17\` (\`firebaseConfig\`); nenhum \`initializeAppCheck\` em \`src/\`
 - \`src/lib/gifs.js:7\` e \`:28\`
-- \`firestore.rules:471\`, \`484-486\` e \`504-505\` (\`allow get: if true\`)
+- \`firestore.rules:782\`, \`795-797\` e \`815-816\` (\`allow get: if true\`)
 
 ## Impacto
 Automação de spam e trapaça. Uso da chave do GIPHY por terceiros. Vazamento de mídia privada se o id for repassado.
@@ -517,8 +455,8 @@ ${RODAPE_ISSUE}`,
 // Cobertura: cada bloco match de firestore.rules (o equivalente a "cada rota" do backend).
 // ok: protegido; parcial: protegido com ressalva (achado); aberto: leitura pública por decisão de produto.
 export const cobertura = [
-  ['usuarios/{uid}', 'pública (get e list)', 'só o dono (S9)', 'parcial', 'F4, F6'],
-  ['missoes/{id}', 'pública', 'dono edita/apaga; outros só entram/concluem por si (S14)', 'parcial', 'F8, F9'],
+  ['usuarios/{uid}', 'pública (get e list)', 'só o dono; XP só com ação real; loja com preço, saldo e nível conferidos (S9)', 'parcial', 'F4; F6 (corrigido)'],
+  ['missoes/{id}', 'pública', 'nasce vazia; dono edita, encerra e apaga sem mexer em membros; outros entram em missão aberta e concluem com foto, só por si (S14)', 'ok', 'F8, F9 (corrigidos)'],
   ['missoes/{id}/contatos', 'só o dono da missão (S8)', 'só o dono', 'ok', '-'],
   ['missoes/{id}/mensagens', 'só membros (S11)', 'membros; autor edita', 'parcial', 'F10'],
   ['amizades/{par}', 'só os dois', 'pedido pendente; aceite só do destinatário (S13)', 'ok', '-'],
@@ -532,6 +470,6 @@ export const cobertura = [
   ['denunciasConteudo/{id}', 'só moderador (S6)', 'cria em nome próprio; moderador apaga', 'ok', '-'],
   ['imagens/{id}', 'get por id, sem list (S12)', 'dono, só data:image', 'ok', 'F5'],
   ['midias/{id} + partes', 'get por id', 'dono, pedaços numerados', 'ok', 'F5'],
-  ['posts/{id}', 'pública', 'curtida/voto/visto só do próprio; contador só com comentário real; autor edita; autor/moderador apaga (S3, S4)', 'ok', 'F7, F12 (corrigidos)'],
+  ['posts/{id}', 'pública', 'curtida/voto/visto só do próprio; contador só com comentário real; autor edita; autor (devolvendo o XP) ou moderador apaga (S3, S4)', 'ok', 'F7, F12 (corrigidos)'],
   ['posts/{id}/comentarios', 'pública', 'autor cria; autor/moderador apaga, sempre com o contador (S5)', 'ok', 'F7 (corrigido)'],
 ];
