@@ -41,9 +41,15 @@ export async function tirarFoto() {
 }
 
 // Abre a galeria (seletor de fotos do Android). null = cancelou.
-export async function escolherDaGaleria() {
+// limite > 1: deixa marcar várias fotos e devolve uma lista.
+export async function escolherDaGaleria(limite = 1) {
   try {
-    const { results } = await Camera.chooseFromGallery({ mediaType: MediaTypeSelection.Photo, limit: 1 });
+    const varias = limite > 1;
+    const { results } = await Camera.chooseFromGallery({
+      mediaType: MediaTypeSelection.Photo,
+      ...(varias ? { allowMultipleSelection: true, limit: limite } : { limit: 1 }),
+    });
+    if (varias) return Promise.all((results || []).slice(0, limite).map((r, i) => paraArquivo(r.webPath, `imagem-${i + 1}.jpg`)));
     return results?.length ? paraArquivo(results[0].webPath, 'imagem.jpg') : null;
   } catch (erro) {
     if (cancelou(erro)) return null;
@@ -86,8 +92,10 @@ export function escolherArquivo(aceita = ACEITA_IMAGEM, { multiplos = false } = 
 
 // Hook: devolve abrir(), que pergunta câmera ou galeria e entrega um File em onArquivo.
 // Com { videoEGif: true } também oferece escolher um vídeo ou GIF (sem recorte).
+// Com { maxFotos: n } a galeria deixa marcar até n fotos; uma escolha com vários arquivos vai
+// inteira para onVarios(lista), se existir (senão, um por um para onArquivo).
 // Erros (ex.: permissão negada) vão para onErro com uma explicação de como liberar.
-export function useEscolherFoto(onArquivo, onErro, { videoEGif = false } = {}) {
+export function useEscolherFoto(onArquivo, onErro, { videoEGif = false, maxFotos = 1, onVarios } = {}) {
   const [mostrarMenu] = useIonActionSheet();
 
   return useCallback(() => {
@@ -97,14 +105,20 @@ export function useEscolherFoto(onArquivo, onErro, { videoEGif = false } = {}) {
       try {
         const resultado = await obter();
         // Uma lista (vários vídeos/GIFs) ou um arquivo só.
-        (Array.isArray(resultado) ? resultado : resultado ? [resultado] : []).forEach((arquivo) => onArquivo(arquivo));
+        const lista = Array.isArray(resultado) ? resultado : resultado ? [resultado] : [];
+        if (onVarios && lista.length > 1) onVarios(lista);
+        else lista.forEach((arquivo) => onArquivo(arquivo));
       } catch (erro) {
         onErro?.(erro.message || 'Não foi possível abrir o arquivo.');
       }
     };
 
     if (!Capacitor.isNativePlatform()) {
-      return entregar(() => (videoEGif ? escolherArquivo(`${ACEITA_IMAGEM},${ACEITA_VIDEO_GIF}`, { multiplos: true }) : escolherArquivo(ACEITA_IMAGEM)));
+      return entregar(() =>
+        videoEGif || maxFotos > 1
+          ? escolherArquivo(videoEGif ? `${ACEITA_IMAGEM},${ACEITA_VIDEO_GIF}` : ACEITA_IMAGEM, { multiplos: true })
+          : escolherArquivo(ACEITA_IMAGEM)
+      );
     }
 
     mostrarMenu({
@@ -112,11 +126,11 @@ export function useEscolherFoto(onArquivo, onErro, { videoEGif = false } = {}) {
       subHeader: 'A câmera só é usada quando você escolhe tirar uma foto.',
       buttons: [
         { text: 'Tirar foto', icon: camera, handler: () => entregar(tirarFoto) },
-        { text: 'Escolher da galeria', icon: images, handler: () => entregar(escolherDaGaleria) },
+        { text: 'Escolher da galeria', icon: images, handler: () => entregar(() => escolherDaGaleria(maxFotos)) },
         // O seletor de arquivos entrega o arquivo original (o da galeria transformaria o GIF em foto).
         ...(videoEGif ? [{ text: 'Vídeo ou GIF', icon: film, handler: () => entregar(() => escolherArquivo(ACEITA_VIDEO_GIF, { multiplos: true })) }] : []),
         { text: 'Cancelar', role: 'cancel' },
       ],
     });
-  }, [mostrarMenu, onArquivo, onErro, videoEGif]);
+  }, [mostrarMenu, onArquivo, onErro, videoEGif, maxFotos, onVarios]);
 }

@@ -72,7 +72,7 @@ service cloud.firestore {
     function postCitadoOk(dados) {
       return dados.get('post', null) == null
         || (dados.post is map
-            && dados.post.keys().hasOnly(['id', 'autorUid', 'autorNome', 'autorAnel', 'autorAvatarId', 'texto', 'imagemId', 'midia', 'midias', 'figurinha', 'gif'])
+            && dados.post.keys().hasOnly(['id', 'autorUid', 'autorNome', 'autorAnel', 'autorAvatarId', 'texto', 'imagemId', 'imagens', 'midia', 'midias', 'figurinha', 'gif'])
             && dados.post.get('id', null) is string
             && cartaoIgualAoPost(dados.post, get(/databases/$(database)/documents/posts/$(dados.post.id)).data));
     }
@@ -84,6 +84,8 @@ service cloud.firestore {
         && p.get('autorAvatarId', null) == real.get('autorAvatarId', null)
         && textoCitadoOk(real.get('texto', ''), p.get('texto', ''), 200)
         && p.get('imagemId', null) == real.get('imagemId', null)
+        // Cartão de versões antigas do app vem sem a lista de fotos (só a primeira, imagemId).
+        && (!('imagens' in p) || p.imagens == real.get('imagens', null))
         && p.get('midia', null) == real.get('midia', null)
         && p.get('midias', null) == real.get('midias', null)
         && p.get('figurinha', null) == real.get('figurinha', null)
@@ -931,6 +933,13 @@ service cloud.firestore {
         && request.resource.data.totalComentarios == 0
         && request.resource.data.get('xpPublicacao', 'sem') in ['sem', 'creditado']
         && anexosOk(request.resource.data)
+        // Várias fotos (opcional): de 1 a 10 ids de imagens; imagemId é a primeira (versões antigas do app só mostram ela).
+        && (request.resource.data.get('imagens', null) == null || (
+          request.resource.data.imagens is list
+          && request.resource.data.imagens.size() >= 1
+          && request.resource.data.imagens.size() <= 10
+          && request.resource.data.imagens[0] == request.resource.data.get('imagemId', null)
+        ))
         // Enquete (opcional): 2 a 4 opções e nenhum voto ao nascer.
         && (!('enquete' in request.resource.data) || (
           request.resource.data.enquete.opcoes.size() >= 2

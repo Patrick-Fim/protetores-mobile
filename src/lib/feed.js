@@ -41,6 +41,7 @@ const avisarMencionados = (mencoes, postId, texto, comentarioId = null) =>
 export const FEED = {
   limiteTexto: 500,
   limiteComentario: 280,
+  maxFotos: 10, // fotos por publicação
 };
 
 function usuarioAtual() {
@@ -161,13 +162,15 @@ export function ouvirComentarios(id, aoMudar, aoErrar) {
 
 // Publica um texto e/ou uma imagem (data URL já comprimida) ou vídeo/GIF (já enviado, ver midias.js) e ganha XP.
 // Devolve o perfil atualizado (ou null se o XP não puder ser somado agora).
-export async function publicarPost({ texto, imagem, midias = [], figurinha = null, gif = null, enquete = null, mencoes = [] }, perfil) {
+export async function publicarPost({ texto, imagem, imagens = [], midias = [], figurinha = null, gif = null, enquete = null, mencoes = [] }, perfil) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
   if (gif && !gifValido(gif)) throw new Error('GIF inválido.');
-  if (!conteudo && !imagem && !midias.length && !figurinha && !gif) throw new Error('Escreva algo ou escolha uma imagem, vídeo ou GIF.');
+  const fotos = [...(imagem ? [imagem] : []), ...imagens];
+  if (!conteudo && !fotos.length && !midias.length && !figurinha && !gif) throw new Error('Escreva algo ou escolha uma imagem, vídeo ou GIF.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
-  if (imagem && !FORMATO_DATA_URL.test(imagem)) throw new Error('Imagem inválida.');
+  if (fotos.some((f) => !FORMATO_DATA_URL.test(f))) throw new Error('Imagem inválida.');
+  if (fotos.length > FEED.maxFotos) throw new Error(`Dá para publicar até ${FEED.maxFotos} fotos.`);
   const opcoes = enquete ? enquete.map((o) => String(o || '').trim().slice(0, 60)).filter(Boolean) : null;
   if (enquete) {
     if (!conteudo) throw new Error('Escreva a pergunta da enquete no texto.');
@@ -175,17 +178,27 @@ export async function publicarPost({ texto, imagem, midias = [], figurinha = nul
     if (new Set(opcoes.map((o) => o.toLowerCase())).size !== opcoes.length) throw new Error('As opções da enquete não podem se repetir.');
   }
 
-  const imagemId = imagem ? await enviarImagem(imagem, 'chat') : null;
+  // Uma foto de cada vez (cada uma é um documento de até ~900 KB). Se algo falhar, apaga as já enviadas.
+  const idsFotos = [];
+  try {
+    for (const foto of fotos) idsFotos.push(await enviarImagem(foto, 'chat'));
+  } catch (erro) {
+    idsFotos.forEach((id) => apagarImagem(id).catch(() => {}));
+    throw erro;
+  }
+  const imagemId = idsFotos[0] || null;
   const marcados = mencoesValidas(conteudo, mencoes);
   // O id vem antes para o post e o XP serem gravados juntos (ver publicarComXp).
   const novo = doc(collection(db, 'posts'));
-  const perfilAtualizado = await publicarComXp(novo, {
+  const dadosPost = {
     ...autorDe(usuario, perfil),
     texto: conteudo,
     hashtags: extrairHashtags(conteudo),
     mencoes: marcados,
     ...(opcoes ? { enquete: { opcoes: opcoes.slice(0, 4), votos: {} } } : {}),
+    // imagens: todas as fotos (até 10). imagemId = a primeira, para versões antigas do app.
     imagemId,
+    ...(idsFotos.length > 1 ? { imagens: idsFotos } : {}),
     // midias: lista (até 4). midia = a primeira, para versões antigas do app que só leem uma.
     midias: midias.slice(0, 4),
     midia: midias[0] || null,
@@ -196,7 +209,14 @@ export async function publicarPost({ texto, imagem, midias = [], figurinha = nul
     totalComentarios: 0,
     visualizadoPor: [],
     criadoEm: new Date().toISOString(),
-  });
+  };
+  let perfilAtualizado;
+  try {
+    perfilAtualizado = await publicarComXp(novo, dadosPost);
+  } catch (erro) {
+    idsFotos.forEach((id) => apagarImagem(id).catch(() => {}));
+    throw erro;
+  }
   avisarMencionados(marcados, novo.id, conteudo);
   return perfilAtualizado;
 }
@@ -250,10 +270,13 @@ export async function apagarPost(post) {
   if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode apagar esta publicação.');
   // Apagar devolve o XP ganho ao publicar, na mesma gravação (evita publicar e apagar só pelo XP).
   const perfilAtualizado = await apagarPostComXp(doc(db, 'posts', post.id));
-  if (post.imagemId) await apagarImagem(post.imagemId);
+  for (const id of imagensDe(post)) await apagarImagem(id);
   for (const m of midiasDe(post)) await apagarMidia(m.id);
   return perfilAtualizado;
 }
+
+// Fotos da publicação: a lista (posts novos) ou só imagemId (posts de antes das várias fotos).
+export const imagensDe = (post) => (post?.imagens?.length ? post.imagens : post?.imagemId ? [post.imagemId] : []);
 
 // Resumo da publicação que vai dentro de uma mensagem do chat (cartão clicável).
 export const resumoPost = (post) => ({
@@ -264,6 +287,7 @@ export const resumoPost = (post) => ({
   autorAvatarId: post.autorAvatarId || null,
   texto: String(post.texto || '').slice(0, 200),
   imagemId: post.imagemId || null,
+  ...(post.imagens ? { imagens: post.imagens } : {}),
   midia: post.midia || null,
   midias: post.midias || null,
   figurinha: post.figurinha || null,

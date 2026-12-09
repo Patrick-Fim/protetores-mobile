@@ -142,7 +142,8 @@ export async function removerConteudo(grupo) {
     const snap = await getDoc(doc(db, 'posts', grupo.alvoId));
     if (snap.exists()) {
       await deleteDoc(snap.ref);
-      if (snap.data().imagemId) await apagarImagem(snap.data().imagemId);
+      const { imagemId, imagens } = snap.data();
+      for (const id of imagens?.length ? imagens : imagemId ? [imagemId] : []) await apagarImagem(id);
     }
   }
   if (grupo.tipo === 'comentario') {

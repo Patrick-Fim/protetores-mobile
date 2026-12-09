@@ -18,8 +18,8 @@ import { useAuth } from '../context/AuthContext';
 export default function NovoPost({ onPublicado, onErro }) {
   const { usuario, perfil, setPerfil } = useAuth();
   const [texto, setTexto] = useState('');
-  const [imagem, setImagem] = useState(null);
-  const [preparando, setPreparando] = useState(false);
+  const [fotos, setFotos] = useState([]); // data URLs já comprimidas, até FEED.maxFotos
+  const [preparando, setPreparando] = useState(0); // fotos sendo comprimidas agora
   const [enviando, setEnviando] = useState(false);
   const [opcoes, setOpcoes] = useState(null); // null = sem enquete
   const anexo = useAnexoMidia(onErro);
@@ -28,9 +28,9 @@ export default function NovoPost({ onPublicado, onErro }) {
   const [gif, setGif] = useState(null);
   const [painelAberto, setPainelAberto] = useState(false);
 
-  // Uma coisa por vez: foto, OU vídeos/GIFs do celular, OU figurinha, OU GIF.
+  // Uma coisa por vez: fotos, OU vídeos/GIFs do celular, OU figurinha, OU GIF.
   const limparAnexos = () => {
-    setImagem(null);
+    setFotos([]);
     anexo.limpar();
     setFigurinha(null);
     setGif(null);
@@ -38,25 +38,41 @@ export default function NovoPost({ onPublicado, onErro }) {
 
   const restante = FEED.limiteTexto - texto.length;
   const enqueteOk = !opcoes || (texto.trim() && opcoes.filter((o) => o.trim()).length >= 2);
-  const podePublicar = (texto.trim() || imagem || anexo.temMidia || figurinha || gif) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
+  const podePublicar = (texto.trim() || fotos.length || anexo.temMidia || figurinha || gif) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
 
-  const escolherImagem = async (arquivo) => {
-    if (!arquivo) return;
-    limparAnexos(); // foto OU vídeos/GIFs OU figurinha/GIF na mesma publicação
-    try {
-      setPreparando(true);
-      setImagem(await comprimirImagem(arquivo, 'chat'));
-    } catch (erro) {
-      onErro?.(erro.message);
-    } finally {
-      setPreparando(false);
+  const vagas = FEED.maxFotos - fotos.length - preparando;
+
+  // Fotos se somam às que já estão na publicação (até 10). Vídeos/GIFs, figurinha e GIF saem.
+  // Comprime uma de cada vez: várias ao mesmo tempo travavam o celular (a tela ficava preta).
+  const adicionarFotos = async (arquivos) => {
+    const lista = arquivos.filter(Boolean);
+    if (!lista.length) return;
+    anexo.limpar();
+    setFigurinha(null);
+    setGif(null);
+    const cabem = Math.max(0, vagas);
+    if (lista.length > cabem) onErro?.(`Dá para publicar até ${FEED.maxFotos} fotos.`);
+    const escolhidas = lista.slice(0, cabem);
+    setPreparando((n) => n + escolhidas.length);
+    for (const arquivo of escolhidas) {
+      try {
+        const foto = await comprimirImagem(arquivo, 'chat');
+        setFotos((atuais) => (atuais.length < FEED.maxFotos ? [...atuais, foto] : atuais));
+      } catch (erro) {
+        onErro?.(erro.message);
+      } finally {
+        setPreparando((n) => n - 1);
+      }
     }
   };
+  const escolherImagem = (arquivo) => adicionarFotos([arquivo]);
 
   const [abrirFoto, janelaRecorte] = useEscolherERecortar(escolherImagem, onErro, {
     proporcoes: [PROPORCOES.original, PROPORCOES.quadrado, PROPORCOES.retrato, PROPORCOES.paisagem],
+    maxFotos: Math.max(1, vagas),
+    onFotos: adicionarFotos,
     onMidia: (arquivo) => {
-      setImagem(null);
+      setFotos([]);
       setFigurinha(null);
       setGif(null);
       anexo.anexar(arquivo);
@@ -72,7 +88,7 @@ export default function NovoPost({ onPublicado, onErro }) {
     try {
       setEnviando(true);
       midias = anexo.temMidia ? await anexo.enviar() : [];
-      const perfilAtualizado = await publicarPost({ texto, imagem, midias, figurinha, gif, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
+      const perfilAtualizado = await publicarPost({ texto, imagens: fotos, midias, figurinha, gif, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
       limparAnexos();
@@ -196,23 +212,42 @@ export default function NovoPost({ onPublicado, onErro }) {
 
         <PreviaAnexoMidia anexo={anexo} />
 
-        {(imagem || preparando) && (
+        {fotos.length === 1 && !preparando && (
           <div className="relative mt-2 overflow-hidden rounded-2xl border border-border">
-            {imagem ? (
-              <img src={imagem} alt="Pré-visualização da imagem" className="aspect-[4/3] w-full object-cover" />
-            ) : (
-              <div className="aspect-[4/3] w-full animate-pulse bg-foreground/10" />
-            )}
-            {imagem && (
-              <button
-                type="button"
-                onClick={() => setImagem(null)}
-                aria-label="Remover imagem"
-                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white"
-              >
-                <FaXmark aria-hidden="true" />
-              </button>
-            )}
+            <img src={fotos[0]} alt="Pré-visualização da imagem" className="aspect-[4/3] w-full object-cover" />
+            <button
+              type="button"
+              onClick={() => setFotos([])}
+              aria-label="Remover imagem"
+              className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white"
+            >
+              <FaXmark aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {(fotos.length > 1 || preparando > 0) && (
+          <div className="mt-2">
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {fotos.map((foto, i) => (
+                <div key={`${i}-${foto.length}`} className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-border">
+                  <img src={foto} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setFotos((atuais) => atuais.filter((_, j) => j !== i))}
+                    aria-label={`Remover foto ${i + 1}`}
+                    className="absolute right-1 top-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/60 text-xs text-white"
+                  >
+                    <FaXmark aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+              {Array.from({ length: preparando }, (_, i) => (
+                <div key={`p${i}`} aria-hidden="true" className="h-28 w-28 shrink-0 animate-pulse rounded-xl bg-foreground/10" />
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-foreground-muted">
+              {preparando ? 'Preparando as fotos...' : `${fotos.length} de ${FEED.maxFotos} fotos`}
+            </p>
           </div>
         )}
 
@@ -229,7 +264,7 @@ export default function NovoPost({ onPublicado, onErro }) {
           <button
             type="button"
             onClick={abrirFoto}
-            disabled={preparando || enviando || anexo.cheio}
+            disabled={preparando > 0 || enviando || anexo.cheio || vagas <= 0}
             aria-label="Adicionar imagem, vídeo ou GIF"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10"
           >

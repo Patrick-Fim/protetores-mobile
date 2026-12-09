@@ -287,17 +287,28 @@ export default function RecortarImagem({ arquivo, proporcoes = [PROPORCOES.origi
 // Escolher foto (câmera/galeria) e já abrir o recorte.
 // Devolve [abrir, janela]: chame abrir() no botão e coloque {janela} no JSX.
 // Com onMidia, também aceita vídeo e GIF: esses vão direto para onMidia, sem recorte.
-export function useEscolherERecortar(onArquivo, onErro, { proporcoes, redondo = false, onMidia } = {}) {
+// Com { onFotos, maxFotos }: várias fotos escolhidas de uma vez vão direto para onFotos(lista),
+// sem recorte (recortar uma por uma seria cansativo); uma foto só continua indo para o recorte.
+export function useEscolherERecortar(onArquivo, onErro, { proporcoes, redondo = false, onMidia, onFotos, maxFotos = 1 } = {}) {
   const [pendente, setPendente] = useState(null);
   const aoEscolher = useCallback(
     (arquivo) => {
       if (onMidia && ehVideoOuGif(arquivo)) onMidia(arquivo);
-      // Várias fotos de uma vez: só a primeira vai para o recorte.
+      // Sem onFotos, várias fotos de uma vez: só a primeira vai para o recorte.
       else setPendente((atual) => atual || arquivo);
     },
     [onMidia]
   );
-  const abrir = useEscolherFoto(aoEscolher, onErro, { videoEGif: Boolean(onMidia) });
+  const aoEscolherVarios = useCallback(
+    (lista) => {
+      const fotos = lista.filter((a) => !(onMidia && ehVideoOuGif(a)));
+      lista.filter((a) => onMidia && ehVideoOuGif(a)).forEach((a) => onMidia(a));
+      if (fotos.length > 1 && onFotos) onFotos(fotos);
+      else if (fotos.length) setPendente((atual) => atual || fotos[0]);
+    },
+    [onMidia, onFotos]
+  );
+  const abrir = useEscolherFoto(aoEscolher, onErro, { videoEGif: Boolean(onMidia), maxFotos, onVarios: aoEscolherVarios });
 
   const janela = pendente ? (
     <RecortarImagem

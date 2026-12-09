@@ -7,6 +7,7 @@ import CampoRevisado from './RevisaoTexto';
 import { useSalvos, alternarSalvo } from '../lib/salvos';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
+import GaleriaFotos from './GaleriaFotos';
 import { GradeMidias } from './MidiaSalva';
 import { midiasDe } from '../lib/midias';
 import LinkPerfil from './LinkPerfil';
@@ -20,7 +21,7 @@ import { EncaminharPublicacao } from './ModaisMensagem';
 import { getRing } from '../lib/rings';
 import { classeItem } from '../lib/loja';
 import { tempoRelativo } from '../lib/datas';
-import { FEED, alternarCurtida, apagarPost, editarPost, registrarVisualizacao } from '../lib/feed';
+import { FEED, alternarCurtida, apagarPost, editarPost, imagensDe, registrarVisualizacao } from '../lib/feed';
 import { useAuth } from '../context/AuthContext';
 import { useAutores } from '../lib/autores';
 
@@ -32,7 +33,7 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
   const cartao = useRef(null);
   const [encaminhando, setEncaminhando] = useState(false);
   const [denunciando, setDenunciando] = useState(false);
-  const [imagemAberta, setImagemAberta] = useState(false);
+  const [imagemAberta, setImagemAberta] = useState(null); // id da foto aberta em tela cheia
   const [mostrarOculto, setMostrarOculto] = useState(false);
   const ehAdmin = useEhAdmin(usuario?.uid);
   const meu = usuario?.uid === post.autorUid;
@@ -209,24 +210,13 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
 
         {post.enquete && <Enquete post={post} onErro={onErro} />}
 
-        {post.imagemId && (
-          // Toque na imagem: abre inteira em tela cheia. Na tela do post ela já aparece sem cortes.
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setImagemAberta(true);
-            }}
-            aria-label="Ver imagem inteira"
-            className="mt-2.5 block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-border bg-foreground/5"
-          >
-            <ImagemSalva
-              id={post.imagemId}
-              alt={post.texto ? `Imagem da publicação: ${post.texto.slice(0, 80)}` : 'Imagem da publicação'}
-              className={completo ? 'max-h-[70vh] w-full object-contain' : 'aspect-[4/3] max-h-[28rem] w-full object-cover'}
-            />
-          </button>
-        )}
+        {/* Toque na foto: abre inteira em tela cheia. Na tela do post ela já aparece sem cortes. */}
+        <GaleriaFotos
+          ids={imagensDe(post)}
+          completo={completo}
+          alt={post.texto ? `Imagem da publicação: ${post.texto.slice(0, 80)}` : 'Imagem da publicação'}
+          onAbrir={setImagemAberta}
+        />
 
         {post.figurinha?.imagemId && (
           <ImagemSalva id={post.figurinha.imagemId} alt="Figurinha" className="mt-2 h-40 w-40 object-contain" />
@@ -338,9 +328,9 @@ export default function PostCard({ post, completo = false, onErro, onApagado, on
 
       {imagemAberta && (
         <VisualizadorImagem
-          id={post.imagemId}
+          id={imagemAberta}
           alt={post.texto ? `Imagem da publicação: ${post.texto.slice(0, 80)}` : 'Imagem da publicação'}
-          onFechar={() => setImagemAberta(false)}
+          onFechar={() => setImagemAberta(null)}
         />
       )}
 
