@@ -71,8 +71,9 @@ export function AmigosProvider({ children }) {
     carregarPerfisPublicos(outros).then(setPerfis).catch(() => {});
   }, [amizades, usuario]);
 
-  // Presença dos amigos (e de quem mandou pedido), em tempo real.
+  // Presença dos amigos, em tempo real (as regras só deixam ler a de quem tem amizade aceita).
   const chavePresenca = amizades
+    .filter((a) => a.status === 'aceita')
     .map((a) => a.usuarios.find((uid) => uid !== usuario?.uid))
     .sort()
     .join(',');

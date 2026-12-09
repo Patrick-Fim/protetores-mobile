@@ -270,9 +270,18 @@ export const resumoPost = (post) => ({
   gif: post.gif || null,
 });
 
+// Cartão montado a partir da publicação gravada agora: as regras conferem que ele bate com
+// ela (a cópia da tela falharia se o autor tivesse editado o texto). null se foi apagada.
+export async function resumoDaPublicacao(id) {
+  const snap = await getDoc(doc(db, 'posts', id));
+  return snap.exists() ? resumoPost({ id: snap.id, ...snap.data() }) : null;
+}
+
 // Envia a publicação para uma conversa (amigo ou chat do time).
 export async function encaminharPost(post, caminhoDestino, perfil) {
-  await enviarMensagem(caminhoDestino, { texto: '', post: resumoPost(post) }, perfil);
+  const resumo = await resumoDaPublicacao(post.id);
+  if (!resumo) throw new Error('Esta publicação foi apagada.');
+  await enviarMensagem(caminhoDestino, { texto: '', post: resumo }, perfil);
 }
 
 // Visualizações: cada protetor (o autor também) conta uma vez por publicação.

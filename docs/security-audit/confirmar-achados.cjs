@@ -20,18 +20,22 @@ const get = (caminho, data) => ({ function: 'get', args: [{ exactValue: D + cami
 const exists = (caminho, valor) => ({ function: 'exists', args: [{ exactValue: D + caminho }], result: { value: valor } });
 const semBloqueio = (uid) => exists(`/bloqueios/${uid}`, false);
 const naoAdmin = (uid) => exists(`/admins/${uid}`, false);
+// Documento que não existe: get() devolve null e a regra que depende dele falha.
+const inexistente = (caminho) => ({ function: 'get', args: [{ exactValue: D + caminho }], result: { value: null } });
 
-// Corrigidos depois da auditoria (P1 e P2, 09/12/2026): o mesmo ataque agora é BARRADO (DENY).
+// Corrigidos depois da auditoria (P1, P2 e P3, 09/12/2026): o mesmo ataque agora é BARRADO (DENY).
 // F6a/F6b/F6c contam como F6 (e F8a/b/c como F8).
-const CORRIGIDOS = ['F1', 'F6', 'F7', 'F8', 'F9', 'F12'];
+const CORRIGIDOS = ['F1', 'F2', 'F3', 'F6', 'F7', 'F8', 'F9', 'F10', 'F12'];
 const achadoDe = (id) => id.replace(/[a-z]$/, '');
 
 // ---- Achados: o ataque PASSA (ALLOW), ou é barrado se já foi corrigido ----
 caso('F1', 'notificação falsa "missão aprovada" na caixa de outra pessoa', 'DENY',
   op('create', A, `/notificacoes/${V}/itens/missaoAprovada_M1_${V}`, { deUid: A, tipo: 'missaoAprovada', lida: false, texto: 'Sua missão foi aprovada! Veja agora', missaoId: 'M1', postId: null, criadoEm: 'x' }), null,
   [semBloqueio(V), get('/missoes/M1', { creatorUid: X, aprovados: [V], title: 'Limpar a praia' })]);
-caso('F2', 'ler presença/último acesso de quem não é amigo', 'ALLOW', op('get', A, `/presenca/${V}`));
-caso('F3', 'listar stories (inclusive vencidos) sem login', 'ALLOW', op('list', null, '/stories/s1'));
+caso('F2', 'ler presença/último acesso de quem não é amigo', 'DENY', op('get', A, `/presenca/${V}`), { online: true, visto: 'x' },
+  [inexistente(`/amizades/${[A, V].sort().join('_')}`)]);
+caso('F3', 'listar stories vencidos sem login', 'DENY', op('list', null, '/stories/s1'),
+  { autorUid: V, texto: 'story antigo', vistoPor: [], expiraEm: agora - 48 * 60 * 60 * 1000 });
 caso('F4', 'listar todos os perfis sem login', 'ALLOW', op('list', null, `/usuarios/${V}`));
 caso('F5', 'abrir pelo id um vídeo enviado em conversa privada, sem login', 'ALLOW', op('get', null, '/midias/m1'));
 const perfil = { nome: 'A', bio: '', anel: 'terra', xp: 100, xpPorPeriodo: { '2026-S50': 40, '2026-12': 90 }, xpGasto: 0, itens: [], concluidas: [], aneisConcluidos: [], missoesCriadas: 0 };
@@ -52,9 +56,9 @@ caso('F8c', 'criador entrar na própria missão', 'DENY',
 caso('F9', 'criar missão já colocando outras pessoas como membros', 'DENY',
   op('create', A, '/missoes/M2', { creatorUid: A, title: 't', participantIds: [V, X], participants: 2, aprovados: [V], concluidoPor: [] }));
 const par = [A, V].sort().join('_');
-caso('F10', 'mensagem com "publicação compartilhada" forjada em nome de outra pessoa', 'ALLOW',
+caso('F10', 'mensagem com "publicação compartilhada" forjada em nome de outra pessoa', 'DENY',
   op('create', A, `/conversas/${par}/mensagens/m1`, { autorUid: A, texto: '', imagem: null, gif: null, midias: [], post: { id: 'qualquer', autorNome: 'Moderação Oficial', autorAvatarId: 'fotoDeOutro', texto: 'Texto que essa pessoa nunca escreveu' }, resposta: { id: 'x', autorUid: X, autorNome: 'Outro', texto: 'citação inventada' } }),
-  null, [get(`/amizades/${par}`, { status: 'aceita' }), semBloqueio(V)]);
+  null, [get(`/amizades/${par}`, { status: 'aceita' }), semBloqueio(V), inexistente('/posts/qualquer'), inexistente(`/conversas/${par}/mensagens/x`)]);
 caso('F12', 'mudar o contador de comentários de um post alheio', 'DENY', op('update', A, '/posts/p1', { ...post, totalComentarios: 1 }), post, [naoAdmin(A)]);
 
 // ---- Pontos fortes: o ataque é BLOQUEADO (DENY) ----

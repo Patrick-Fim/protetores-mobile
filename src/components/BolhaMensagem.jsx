@@ -179,7 +179,7 @@ export default function BolhaMensagem({
           {/* Publicação do Feed compartilhada */}
           {mensagem.post && !apagada && (
             <Link
-              to={`/post?id=${mensagem.post.id}`}
+              to={`/post?id=${encodeURIComponent(mensagem.post.id)}`}
               onClick={(e) => {
                 e.stopPropagation();
                 if (modoSelecao) return e.preventDefault();

@@ -5,6 +5,7 @@ import { db } from './firebase';
 import { auth } from './firebaseAuth';
 import { CHAT } from './missoes';
 import { enviarMensagem } from './servicos';
+import { resumoDaPublicacao } from './feed';
 
 export const REACOES_RAPIDAS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -63,9 +64,13 @@ export function resumoResposta(mensagem) {
 
 // Encaminha a mensagem (texto, imagem e publicação compartilhada) para outra conversa.
 export async function encaminharMensagem(mensagem, caminhoDestino, perfil) {
+  // A publicação compartilhada vai como está agora (e fica de fora se já foi apagada).
+  const post = mensagem.post ? await resumoDaPublicacao(mensagem.post.id) : null;
+  const temOutroConteudo = Boolean(mensagem.texto || mensagem.imagem || mensagem.midia || mensagem.midias?.length || mensagem.figurinha || mensagem.gif);
+  if (mensagem.post && !post && !temOutroConteudo) throw new Error('A publicação desta mensagem foi apagada.');
   await enviarMensagem(
     caminhoDestino,
-    { texto: mensagem.texto || '', imagem: mensagem.imagem || null, midia: mensagem.midia || null, midias: mensagem.midias || null, figurinha: mensagem.figurinha || null, gif: mensagem.gif || null, post: mensagem.post || null, encaminhada: true },
+    { texto: mensagem.texto || '', imagem: mensagem.imagem || null, midia: mensagem.midia || null, midias: mensagem.midias || null, figurinha: mensagem.figurinha || null, gif: mensagem.gif || null, post, encaminhada: true },
     perfil
   );
 }

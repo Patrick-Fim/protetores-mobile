@@ -9,14 +9,16 @@
   {
     "id": "F2",
     "nome": "ler presença/último acesso de quem não é amigo",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F3",
-    "nome": "listar stories (inclusive vencidos) sem login",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "nome": "listar stories vencidos sem login",
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F4",
@@ -89,8 +91,9 @@
   {
     "id": "F10",
     "nome": "mensagem com \"publicação compartilhada\" forjada em nome de outra pessoa",
-    "esperado": "ALLOW",
-    "confirmado": true
+    "esperado": "DENY",
+    "confirmado": true,
+    "corrigido": true
   },
   {
     "id": "F12",
