@@ -1,30 +1,23 @@
-# [Segurança] Mensagens aceitam "publicação compartilhada" e citação forjadas em nome de outra pessoa
+# [Segurança] Base de perfis pública: decidir se ranking e perfis exigem login
 
-**Labels sugeridas:** security, severity: low
-**Achados:** F10, F11
+**Labels sugeridas:** security, severity: info
+**Achados:** F4
 
 ## Descrição
-O cartão de "publicação compartilhada" (`post`) e a citação de resposta (`resposta`) de uma mensagem são desenhados com dados escritos pelo próprio remetente. Dá para mostrar "Fulano publicou X", com nome e foto de outra pessoa, sem esse post existir. O id do post também entra no link sem `encodeURIComponent`.
+A base inteira de perfis (nome, anel, XP, cidade, data do último acesso e histórico de missões) pode ser listada sem login. É uma escolha de produto: ranking, perfis e estatísticas da página inicial são abertos a visitantes. O e-mail não fica no perfil.
 
-**Por que é explorável:** as regras de mensagem (conversa, time e missão) não validam `post` nem `resposta`.
+**Por que importa:** qualquer pessoa coleta todos os perfis de uma vez, o que facilita spam e engenharia social.
 
 ## Evidência
-- `firestore.rules:568-573` (conversas), `525-529` (missão) e `583-587` (time): `post`/`resposta` sem validação.
-- `src/components/BolhaMensagem.jsx:182`:
-~~~
-to={`/post?id=${mensagem.post.id}`}
-~~~
-- `src/components/BolhaMensagem.jsx:197-200`: nome, foto e texto vêm da mensagem.
-
-## Impacto
-Desinformação e falsificação de autoria dentro dos chats.
+- `firestore.rules:193-195` (`allow read: if true`)
+- `src/lib/servicos.js:310-339`: ranking e times leem até 1000 perfis no navegador
 
 ## Sugestão de correção
-- Guardar só `post.id` e `resposta.id` e desenhar o cartão a partir do documento real. Ou validar nas regras com `get(/posts/$(post.id))` que `autorUid` e `texto` batem.
-- `encodeURIComponent(mensagem.post.id)` no link.
+- Se visitantes não precisarem ver ranking e perfis: `allow read: if logado()` em `usuarios/{uid}` e pedir login nessas telas.
+- Se precisarem: manter público e não guardar no perfil nada além do que a tela mostra.
 
 ## Critérios de aceite
-- [ ] Mensagem com `post` de um post inexistente (ou com autor diferente) é recusada ou não é exibida como publicação.
-- [ ] Link do cartão usa o id codificado.
+- [ ] Decisão de produto registrada (ranking e perfis públicos ou só com login).
+- [ ] Se for só com login: listar `usuarios` sem token é recusado e as telas pedem login.
 
 _Achado da auditoria de segurança de 09/12/2026 (relatório em docs/security-audit/). Confirmado no simulador de regras do Firebase: node docs/security-audit/confirmar-achados.cjs firestore.rules protetores-da-terra-c5f97_

@@ -96,7 +96,7 @@ const capa = `
     <div><span>Data</span><strong>${esc(meta.data)}</strong></div>
     <div><span>Commit auditado</span><strong>${esc(meta.commit)}</strong></div>
     <div><span>Achados abertos</span><strong>${abertos.length}</strong></div>
-    <div><span>Corrigidos (P1 e P2)</span><strong>${corrigidos.length}</strong></div>
+    <div><span>Corrigidos (P1 a P3)</span><strong>${corrigidos.length}</strong></div>
     <div><span>Pontos fortes</span><strong>${pontosFortes.length}</strong></div>
   </div>
   <h2>Escopo auditado</h2>
@@ -105,7 +105,7 @@ const capa = `
     <li><strong>Regras do banco:</strong> firestore.rules inteiro, bloco por bloco (17 coleções), com ataques e usos normais simulados no simulador oficial de regras do Firebase.</li>
     <li><strong>Histórico git:</strong> os 75 commits, em busca de segredos.</li>
     <li><strong>Produção:</strong> bundle e cabeçalhos HTTP de ${esc(meta.site)}.</li>
-    <li><strong>Correções:</strong> ${corrigidos.map((a) => a.id).join(', ')} (prioridades P1 e P2) foram corrigidos logo após a auditoria e revalidados no simulador. As linhas citadas são do código já corrigido; nos achados corrigidos, o trecho mostrado é o vulnerável, do commit ${esc(meta.commit)}.</li>
+    <li><strong>Correções:</strong> ${corrigidos.map((a) => a.id).join(', ')} (prioridades P1 a P3) foram corrigidos logo após a auditoria e revalidados no simulador. As linhas citadas são do código já corrigido; nos achados corrigidos, o trecho mostrado é o vulnerável, do commit ${esc(meta.commit)}.</li>
     <li><strong>Fora do escopo:</strong> configurações do console do Firebase/Google Cloud (não visíveis no código) e testes de intrusão contra o banco de produção.</li>
   </ul>
   <h2>Stack detectada</h2>
@@ -120,7 +120,7 @@ const capa = `
     <tbody>${CATEGORIAS.map((c) => `<tr><td><strong>${c.id}. ${esc(c.nome)}</strong></td><td>${esc(c.mapeamento)}</td></tr>`).join('')}</tbody>
   </table>
   <p class="nota"><strong>Critério de severidade.</strong> Crítica: tomada de conta ou vazamento em massa de dados privados. Alta: acesso ou alteração de dados privados de terceiros. Média: abuso que afeta outras pessoas ou a moderação. Baixa: integridade ou privacidade com impacto limitado. Informativa: boa prática sem exploração direta.</p>
-  <p class="nota"><strong>Verificação.</strong> Todo achado ligado às regras foi reproduzido no simulador oficial (<code>firebaserules.googleapis.com</code>, método <code>:test</code>), sem gravar nada no banco. O script <code>confirmar-achados.cjs</code> refaz os testes; os ids F1… e S1… são os mesmos deste relatório. <code>testar-correcoes-p1.cjs</code> e <code>testar-correcoes-p2.cjs</code> revalidam as correções.</p>
+  <p class="nota"><strong>Verificação.</strong> Todo achado ligado às regras foi reproduzido no simulador oficial (<code>firebaserules.googleapis.com</code>, método <code>:test</code>), sem gravar nada no banco. O script <code>confirmar-achados.cjs</code> refaz os testes; os ids F1… e S1… são os mesmos deste relatório. <code>testar-correcoes-p1.cjs</code>, <code>-p2.cjs</code> e <code>-p3.cjs</code> revalidam as correções.</p>
 </section>`;
 
 const resumo = `
@@ -138,7 +138,8 @@ const resumo = `
     <p><strong>Nenhuma falha crítica ou alta.</strong> Ninguém lê conversas, notificações ou dados privados de outra pessoa, ninguém altera ou apaga o que não é seu, não há XSS, e não há segredos no código nem no histórico. Os 19 furos encontrados na revisão anterior foram corrigidos no commit a92ea88 (08/12/2026) e continuam fechados.</p>
     <p><strong>Corrigido na P1 (09/12/2026):</strong> notificações falsas em massa (F1), três contas escondendo conteúdo sem passar pela moderação (F7) e o contador de comentários manipulável (F12). As correções foram feitas nas regras, com pequenos ajustes no app, e validadas no simulador: 43 testes das correções e 55 de regressão.</p>
     <p><strong>Corrigido na P2 (09/12/2026):</strong> XP, ranking, conquistas e loja forjados pelo próprio usuário (F6) e as regras de missão que só o app conferia (F8, F9). Sem servidor, cada ganho de XP agora precisa da ação real gravada junto, a loja confere preço e saldo, e a missão nasce vazia e só aceita quem entra no prazo, com foto para concluir. Validado no simulador: 85 testes da P2 (34 fluxos do app passam e 51 ataques são barrados; 47 desses ataques passavam nas regras antigas), e os 43 da P1 e 55 de regressão continuam passando.</p>
-    <p><strong>O que resta</strong> são metadados mais expostos que o prometido (F2 a F4), conteúdo forjável em mensagens (F10, F11) e o endurecimento do projeto no console (App Check e chaves, F13, F14, F5). Sem App Check, ações reais repetidas com várias contas ainda rendem XP, e perfis inflados antes da correção não foram zerados.</p>
+    <p><strong>Corrigido na P3 (09/12/2026):</strong> cartão de publicação e citação forjados nas mensagens (F10, F11), presença lida por quem não é amigo (F2) e stories vencidos abertos a qualquer pessoa (F3). Validado no simulador: 50 testes da P3 (29 fluxos do app passam e 21 ataques são barrados; 20 desses ataques passavam nas regras antigas), e as baterias anteriores continuam passando.</p>
+    <p><strong>O que resta</strong> é a base de perfis aberta a visitantes (F4, mantida por decisão de produto) e o endurecimento do projeto no console (App Check e chaves, F13, F14, F5). Sem App Check, ações reais repetidas com várias contas ainda rendem XP, e perfis inflados antes da P2 não foram zerados.</p>
   </div>
 </section>`;
 

@@ -1,31 +1,30 @@
-# [Segurança] Presença, stories vencidos e perfis expostos além do que o app promete
+# [Segurança] Ativar App Check e restringir chaves de cliente (Firebase e GIPHY)
 
-**Labels sugeridas:** security, severity: low
-**Achados:** F2, F3, F4
+**Labels sugeridas:** security, severity: info
+**Achados:** F13, F14, F5
 
 ## Descrição
-- `presenca/{uid}` (online, visto por último, não perturbe) é legível por qualquer conta. O app diz que é "visível para os amigos".
-- Stories vencidos não são apagados e a coleção pode ser listada sem login. O "some em 24 h" é só um filtro do app.
-- A base inteira de perfis (cidade, último acesso, histórico) pode ser baixada sem login.
+A apiKey web do Firebase está no código e no bundle. Isso é esperado, porque ela não é segredo, mas **não há App Check**: qualquer script usa o projeto como se fosse o app, o que torna práticos os abusos das outras issues. A futura `VITE_GIPHY_KEY` também irá para o bundle. Mídias de conversas privadas abrem por id sem login.
 
-**Por que é explorável:** as regras usam `allow read: if logado()` e `allow read: if true` sem restringir a listagem.
+**Por que importa:** sem App Check, as regras são a única barreira contra automação, e não existe limite de volume.
 
 ## Evidência
-- `firestore.rules:617-618` e `src/lib/presenca.js:66`
-- `firestore.rules:736-738` e `src/lib/stories.js:43`
-- `firestore.rules:142-144`
+- `src/lib/firebase.js:10-17` (`firebaseConfig`); nenhum `initializeAppCheck` em `src/`
+- `src/lib/gifs.js:7` e `:28`
+- `firestore.rules:871`, `884-886` e `904-905` (`allow get: if true`)
 
 ## Impacto
-Acompanhamento da rotina de qualquer pessoa, recuperação de stories que deveriam ter sumido e coleta em massa de perfis.
+Automação de spam e trapaça. Uso da chave do GIPHY por terceiros. Vazamento de mídia privada se o id for repassado.
 
 ## Sugestão de correção
-- Presença: `allow read: if request.auth.uid == uid || get(/amizades/$(par)).data.status == 'aceita'`, montando o par ordenado nas regras.
-- Stories: política de TTL (ou limpeza periódica) e listagem só com `resource.data.expiraEm > request.time.toMillis()`.
-- Perfis: mover cidade e último acesso para um documento com leitura restrita.
+- Ativar App Check: reCAPTCHA Enterprise no web, Play Integrity no Android (`@capacitor-firebase/app-check` ou equivalente) e "enforce" no Firestore.
+- Restringir a apiKey no Google Cloud Console (referenciadores HTTP dos 2 domínios + app Android).
+- Chave do GIPHY com domínio restrito.
+- Avaliar exigir login para `get` em `midias`.
 
 ## Critérios de aceite
-- [ ] Quem não é amigo não lê `presenca/{uid}`.
-- [ ] Stories vencidos não aparecem em consulta direta.
-- [ ] Ranking e perfis públicos continuam funcionando.
+- [ ] App Check em modo enforce no Firestore, com web e Android funcionando.
+- [ ] apiKey restrita aos domínios e ao app.
+- [ ] Requisição ao Firestore sem token do App Check é recusada.
 
 _Achado da auditoria de segurança de 09/12/2026 (relatório em docs/security-audit/). Confirmado no simulador de regras do Firebase: node docs/security-audit/confirmar-achados.cjs firestore.rules protetores-da-terra-c5f97_
