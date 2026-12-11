@@ -341,6 +341,7 @@ export default function Post() {
                   usuarioUid={usuario?.uid}
                   abaInicial={abaPainel}
                   onEmoji={(emoji) => setTexto((t) => (t + emoji).slice(0, FEED.limiteComentario))}
+                  onFechar={() => setPainelAberto(false)}
                   onGif={(gif) => enviarRapido({ gif })}
                   onGifDoCelular={() =>
                     escolherArquivo('image/gif').then((arquivo) => {
@@ -400,6 +401,7 @@ export default function Post() {
                   <button
                     type="button"
                     onClick={() => abrirPainel(abaPainel)}
+                    data-abre-painel
                     aria-label="Emojis, GIFs e figurinhas"
                     aria-expanded={painelAberto}
                     className={`flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-lg transition ${painelAberto ? 'text-primary-text' : 'text-foreground-muted'}`}

@@ -6,6 +6,7 @@ import Avatar from './Avatar';
 import LinkPerfil from './LinkPerfil';
 import ImagemSalva from './ImagemSalva';
 import { GradeMidias } from './MidiaSalva';
+import AudioSalvo from './AudioSalvo';
 import { midiasDe } from '../lib/midias';
 import { useAmigos } from '../context/AmigosContext';
 import { getRing } from '../lib/rings';
@@ -45,7 +46,9 @@ export default function BolhaMensagem({
   // Só imagem embutida e GIF do GIPHY: link de fora (que poderia rastrear quem abre) é ignorado.
   const imagem = typeof mensagem.imagem === 'string' && mensagem.imagem.startsWith('data:image/') && !mensagem.imagem.startsWith('data:image/svg') ? mensagem.imagem : null;
   const ring = getRing(autorAnel);
-  const listaMidias = apagada ? [] : midiasDe(mensagem);
+  const todasMidias = apagada ? [] : midiasDe(mensagem);
+  const audio = todasMidias.find((m) => m.tipo === 'audio') || null;
+  const listaMidias = todasMidias.filter((m) => m.tipo !== 'audio');
   const midia = listaMidias.length > 0;
   const figurinha = !apagada && mensagem.figurinha?.imagemId ? mensagem.figurinha : null;
   const gif = !apagada && gifValido(mensagem.gif) ? mensagem.gif : null;
@@ -238,6 +241,12 @@ export default function BolhaMensagem({
                   <span className="rounded-full bg-slate-950/50 px-1.5 py-0.5 text-white">{rodape('')}</span>
                 </div>
               )}
+            </>
+          ) : audio && !midia ? (
+            <>
+              <AudioSalvo midia={audio} minha={minha} />
+              {texto && <p className="mt-1 whitespace-pre-wrap break-words">{texto}</p>}
+              {rodape('mt-0.5')}
             </>
           ) : midia ? (
             <>

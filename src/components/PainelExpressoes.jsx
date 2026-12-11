@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FaRegFaceSmile, FaPlus, FaXmark, FaMagnifyingGlass, FaMobileScreen } from 'react-icons/fa6';
 import { TbSticker } from 'react-icons/tb';
 import SeletorEmoji from './SeletorEmoji';
@@ -6,6 +6,7 @@ import ImagemSalva from './ImagemSalva';
 import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
 import { criarFigurinha, removerFigurinha, useMinhasFigurinhas } from '../lib/figurinhas';
 import { buscaDeGifsAtiva, buscarGifs } from '../lib/gifs';
+import { useVoltarAndroid } from '../lib/rotas';
 
 const ABAS = [
   { id: 'emoji', rotulo: 'Emojis', conteudo: <FaRegFaceSmile aria-hidden="true" className="text-lg" /> },
@@ -175,12 +176,47 @@ function AbaFigurinhas({ usuarioUid, onFigurinha, onErro, onAviso }) {
   );
 }
 
+// Fecha o painel com toque fora dele, o voltar do Android, Esc ou o X (onFechar).
+// Toques dentro do painel (e das janelas abertas a partir dele, como o recorte da figurinha,
+// que é um portal filho dele no React) são marcados antes de chegar ao documento.
+// Quem abre o painel marca o próprio botão com data-abre-painel (senão o toque nele fecharia
+// e o clique reabriria o painel).
+function useFecharPainel(onFechar) {
+  const fechar = useRef(onFechar);
+  fechar.current = onFechar;
+  const toqueDentro = useRef(null);
+  const ativo = Boolean(onFechar);
+  useVoltarAndroid(ativo, () => fechar.current?.(), 195);
+
+  useEffect(() => {
+    if (!ativo) return undefined;
+    const aoTocar = (e) => {
+      if (e === toqueDentro.current) return;
+      // Menus do Ionic (ex.: "Tirar foto / Escolher da galeria" ao criar figurinha) ficam fora do painel.
+      if (e.target.closest?.('[data-abre-painel], ion-action-sheet, ion-alert, ion-modal, ion-popover')) return;
+      fechar.current?.();
+    };
+    const aoTeclar = (e) => e.key === 'Escape' && fechar.current?.();
+    document.addEventListener('pointerdown', aoTocar);
+    document.addEventListener('keydown', aoTeclar);
+    return () => {
+      document.removeEventListener('pointerdown', aoTocar);
+      document.removeEventListener('keydown', aoTeclar);
+    };
+  }, [ativo]);
+
+  return (e) => {
+    toqueDentro.current = e.nativeEvent;
+  };
+}
+
 // Painel do chat com abas Emoji | GIF | Figurinhas (como no WhatsApp).
-export default function PainelExpressoes({ usuarioUid, abaInicial = 'emoji', onEmoji, onGif, onGifDoCelular, onFigurinha, onErro, onAviso }) {
+export default function PainelExpressoes({ usuarioUid, abaInicial = 'emoji', onEmoji, onGif, onGifDoCelular, onFigurinha, onErro, onAviso, onFechar }) {
   const [aba, setAba] = useState(abaInicial);
+  const marcarToqueDentro = useFecharPainel(onFechar);
 
   return (
-    <div className="flex h-80 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl animate-scaleUp">
+    <div onPointerDown={marcarToqueDentro} className="flex h-80 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl animate-scaleUp">
       <div className="min-h-0 flex-1" role="tabpanel" aria-label={ABAS.find((a) => a.id === aba).rotulo}>
         {aba === 'emoji' && <SeletorEmoji simples onEscolher={onEmoji} className="h-full [&>div:last-child]:max-h-none [&>div:last-child]:h-[calc(100%-2.75rem)]" />}
         {aba === 'gif' && <AbaGif onGif={onGif} onGifDoCelular={onGifDoCelular} onErro={onErro} />}
@@ -203,6 +239,16 @@ export default function PainelExpressoes({ usuarioUid, abaInicial = 'emoji', onE
             {a.conteudo}
           </button>
         ))}
+        {onFechar && (
+          <button
+            type="button"
+            onClick={onFechar}
+            aria-label="Fechar emojis, GIFs e figurinhas"
+            className="ml-0.5 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground-muted active:bg-foreground/10"
+          >
+            <FaXmark aria-hidden="true" />
+          </button>
+        )}
       </div>
     </div>
   );

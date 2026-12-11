@@ -51,7 +51,7 @@ export async function fixarMensagem(caminho, mensagem) {
 // Resumo da mensagem respondida, guardado junto com a resposta.
 // Texto curto que representa a mensagem (prévias, respostas, modais).
 export const previaMensagem = (m) =>
-  m?.texto || (m?.post ? `📰 Publicação de ${m.post.autorNome}` : m?.imagem ? '📷 Foto' : m?.midias?.length > 1 ? `🎬 ${m.midias.length} vídeos/GIFs` : m?.midia ? (m.midia.tipo === 'gif' ? '🎞️ GIF' : '🎬 Vídeo') : m?.figurinha ? '🏷️ Figurinha' : m?.gif ? '🎞️ GIF' : '');
+  m?.texto || (m?.post ? `📰 Publicação de ${m.post.autorNome}` : m?.imagem ? '📷 Foto' : m?.midias?.length > 1 ? `🎬 ${m.midias.length} vídeos/GIFs` : m?.midia ? (m.midia.tipo === 'gif' ? '🎞️ GIF' : m.midia.tipo === 'audio' ? '🎤 Áudio' : '🎬 Vídeo') : m?.figurinha ? '🏷️ Figurinha' : m?.gif ? '🎞️ GIF' : '');
 
 export function resumoResposta(mensagem) {
   return {

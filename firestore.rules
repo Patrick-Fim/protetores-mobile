@@ -97,7 +97,7 @@ service cloud.firestore {
         : m.get('post', null) != null ? '📰 Publicação de ' + m.post.get('autorNome', '')
         : m.get('imagem', null) != null ? '📷 Foto'
         : (m.get('midias', null) is list && m.midias.size() > 1) ? '🎬 ' + string(m.midias.size()) + ' vídeos/GIFs'
-        : m.get('midia', null) != null ? (m.midia.get('tipo', '') == 'gif' ? '🎞️ GIF' : '🎬 Vídeo')
+        : m.get('midia', null) != null ? (m.midia.get('tipo', '') == 'gif' ? '🎞️ GIF' : m.midia.get('tipo', '') == 'audio' ? '🎤 Áudio' : '🎬 Vídeo')
         : m.get('figurinha', null) != null ? '🏷️ Figurinha'
         : m.get('gif', null) != null ? '🎞️ GIF'
         : '';
@@ -107,7 +107,9 @@ service cloud.firestore {
       return r.keys().hasOnly(['id', 'autorNome', 'texto', 'temImagem'])
         && r.get('autorNome', null) == real.get('autorNome', null)
         && r.get('temImagem', false) == (real.get('imagem', null) != null)
-        && textoCitadoOk(previaDa(real), r.get('texto', ''), 140);
+        && (textoCitadoOk(previaDa(real), r.get('texto', ''), 140)
+            // Versões antigas do app citam um áudio como vídeo.
+            || (r.get('texto', '') == '🎬 Vídeo' && previaDa(real) == '🎤 Áudio'));
     }
 
     // ---------- XP, conquistas e loja ----------
@@ -888,7 +890,9 @@ service cloud.firestore {
       allow get: if true;
       allow create: if logado()
         && request.resource.data.donoUid == request.auth.uid
-        && request.resource.data.tipo in ['video', 'gif']
+        && request.resource.data.tipo in ['video', 'gif', 'audio']
+        // Áudio do chat: 3 minutos a 32 kbps dão menos de 1 MB; 3 MB de folga.
+        && (request.resource.data.tipo != 'audio' || request.resource.data.tamanho <= 3 * 1024 * 1024)
         && request.resource.data.partes is int
         && request.resource.data.partes >= 1
         && request.resource.data.partes <= 24

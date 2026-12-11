@@ -127,6 +127,7 @@ export default function NovoPost({ onPublicado, onErro }) {
             <PainelExpressoes
               usuarioUid={usuario?.uid}
               onEmoji={(emoji) => setTexto((t) => t + emoji)}
+              onFechar={() => setPainelAberto(false)}
               onGif={(g) => {
                 limparAnexos();
                 setGif(g);
@@ -255,6 +256,7 @@ export default function NovoPost({ onPublicado, onErro }) {
           <button
             type="button"
             onClick={() => setPainelAberto((v) => !v)}
+            data-abre-painel
             aria-label="Emojis, GIFs e figurinhas"
             aria-expanded={painelAberto}
             className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10 ${painelAberto ? 'bg-primary/15' : ''}`}

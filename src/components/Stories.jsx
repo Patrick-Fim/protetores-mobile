@@ -419,6 +419,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
                   <PainelExpressoes
                     usuarioUid={usuario.uid}
                     onEmoji={(emoji) => setResposta((r) => (r + emoji).slice(0, 300))}
+                    onFechar={() => setPainelAberto(false)}
                     onGif={(gif) => enviarResposta(null, { gif })}
                     onGifDoCelular={() => onErro?.('Para mandar um GIF do celular, responda pela conversa com a pessoa.')}
                     onFigurinha={(imagemId) => enviarResposta(null, { figurinha: { imagemId } })}
@@ -433,6 +434,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
                     setPainelAberto((v) => !v);
                     setPausado(true);
                   }}
+                  data-abre-painel
                   aria-label="Emojis, GIFs e figurinhas"
                   aria-expanded={painelAberto}
                   className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/35 text-xl text-white"

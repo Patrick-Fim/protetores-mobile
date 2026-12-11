@@ -18,6 +18,7 @@ import {
   FaRegCopy,
   FaRegStar,
   FaCheck,
+  FaMicrophone,
 } from 'react-icons/fa6';
 import { db } from '../lib/firebase';
 import { hoje, diaAnterior } from '../lib/datas';
@@ -27,7 +28,8 @@ import { useAutores } from '../lib/autores';
 import { comprimirImagem } from '../lib/imagens';
 import { ehVideoOuGif, escolherArquivo } from '../lib/midia';
 import { criarFigurinhaDeDataUrl, figurinhaSalva, salvarFigurinha, useMinhasFigurinhas } from '../lib/figurinhas';
-import { apagarMidia } from '../lib/midias';
+import { apagarMidia, duracaoTexto, enviarMidia } from '../lib/midias';
+import { AUDIO, gravacaoSuportada, iniciarGravacao } from '../lib/audio';
 import { useAnexoMidia, PreviaAnexoMidia } from './AnexoMidia';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
 import {
@@ -113,6 +115,11 @@ export default function Conversa({
   useMinhasFigurinhas(usuarioUid); // mantém a coleção carregada (menu "Salvar figurinha")
   const [aviso, setAviso] = useState('');
   const [novas, setNovas] = useState(() => new Set());
+  // Áudio: gravando (controle de iniciarGravacao), segundos gravados e envio em andamento.
+  const [gravacao, setGravacao] = useState(null);
+  const gravacaoRef = useRef(null);
+  const [segundosGravados, setSegundosGravados] = useState(0);
+  const [enviandoAudio, setEnviandoAudio] = useState(false);
 
   const listaRef = useRef(null);
   const textoRef = useRef(null);
@@ -285,6 +292,68 @@ export default function Conversa({
       setEnviando(false);
     }
   };
+
+  // ---------- Mensagem de áudio ----------
+  const comecarAudio = async () => {
+    setErroEnvio('');
+    setEmojisAbertos(false);
+    try {
+      const controle = await iniciarGravacao();
+      gravacaoRef.current = controle;
+      setSegundosGravados(0);
+      setGravacao(controle);
+    } catch (err) {
+      setErroEnvio(err.message);
+    }
+  };
+
+  const cancelarAudio = () => {
+    gravacaoRef.current?.cancelar();
+    gravacaoRef.current = null;
+    setGravacao(null);
+  };
+
+  const enviarAudio = async () => {
+    const controle = gravacaoRef.current;
+    if (!controle) return;
+    gravacaoRef.current = null;
+    setGravacao(null);
+    let enviado = null;
+    try {
+      setEnviandoAudio(true);
+      setErroEnvio('');
+      const { blob, mime, duracao } = await controle.parar();
+      if (duracao < AUDIO.duracaoMinima) throw new Error('Áudio curto demais. Toque no microfone, fale e depois toque em enviar.');
+      enviado = await enviarMidia({ blob, tipo: 'audio', mime, duracao });
+      await enviarMensagem(caminho, { texto: '', midias: [enviado], resposta: respondendo ? resumoResposta(respondendo) : null }, perfil);
+      setRespondendo(null);
+      pertoDoFim.current = true;
+    } catch (err) {
+      if (enviado) apagarMidia(enviado.id); // não deixa arquivo enviado sem mensagem
+      setErroEnvio(err.message);
+    } finally {
+      setEnviandoAudio(false);
+    }
+  };
+  const enviarAudioRef = useRef(enviarAudio);
+  enviarAudioRef.current = enviarAudio;
+
+  // Relógio da gravação; no limite (3 min) envia sozinho.
+  useEffect(() => {
+    if (!gravacao) return undefined;
+    const relogio = setInterval(() => {
+      const s = (performance.now() - gravacao.inicio) / 1000;
+      setSegundosGravados(s);
+      if (s >= AUDIO.duracaoMaxima) enviarAudioRef.current();
+    }, 250);
+    return () => clearInterval(relogio);
+  }, [gravacao]);
+  // Fechou a conversa no meio da gravação: descarta e desliga o microfone.
+  useEffect(() => () => gravacaoRef.current?.cancelar(), []);
+  // Voltar do Android durante a gravação: cancela o áudio (em vez de fechar a conversa).
+  useVoltarAndroid(Boolean(gravacao), cancelarAudio, 196);
+
+  const podeGravar = !editando && !texto.trim() && !imagem && !anexo.itens.length && !processandoImagem && gravacaoSuportada();
 
   // Figurinha ou GIF do GIPHY: vai na hora, como no WhatsApp (o painel continua aberto).
   const enviarRapido = async (extra) => {
@@ -615,6 +684,7 @@ export default function Conversa({
               onFigurinha={(imagemId) => enviarRapido({ figurinha: { imagemId } })}
               onErro={setErroEnvio}
               onAviso={mostrarAviso}
+              onFechar={() => setEmojisAbertos(false)}
             />
           </div>
         )}
@@ -679,12 +749,38 @@ export default function Conversa({
           </div>
         )}
 
+        {gravacao ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={cancelarAudio}
+              aria-label="Cancelar áudio"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-lg text-danger-text active:bg-foreground/5"
+            >
+              <FaTrash aria-hidden="true" />
+            </button>
+            <div role="status" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-background px-3">
+              <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
+              <span className="text-sm font-semibold tabular-nums text-foreground">{duracaoTexto(Math.floor(segundosGravados))}</span>
+              <span className="truncate text-xs text-foreground-muted">Gravando áudio (até {AUDIO.duracaoMaxima / 60} min)</span>
+            </div>
+            <button
+              type="button"
+              onClick={enviarAudio}
+              aria-label="Enviar áudio"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white shadow-sm transition active:scale-90 dark:text-slate-950"
+            >
+              <FaPaperPlane aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
         <div className="flex items-end gap-2">
 
           <div className="flex min-h-11 flex-1 items-end rounded-xl border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
             <button
               type="button"
               onClick={() => abrirPainel(abaPainel)}
+              data-abre-painel
               aria-label="Emojis, GIFs e figurinhas"
               aria-expanded={emojisAbertos}
               className={`flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center text-lg transition ${emojisAbertos ? 'text-primary-text' : 'text-foreground-muted'}`}
@@ -735,15 +831,33 @@ export default function Conversa({
             )}
           </div>
 
-          <button
-            type="submit"
-            disabled={enviando || processandoImagem || anexo.ocupado || (!editando && !texto.trim() && !imagem && !anexo.temMidia)}
-            aria-label={editando ? 'Salvar edição' : 'Enviar mensagem'}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white shadow-sm transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-950"
-          >
-            {editando ? <FaCheck aria-hidden="true" /> : <FaPaperPlane aria-hidden="true" />}
-          </button>
+          {podeGravar || enviandoAudio ? (
+            // Sem texto nem anexo: o botão vira o microfone (como no WhatsApp).
+            <button
+              type="button"
+              onClick={comecarAudio}
+              disabled={enviandoAudio}
+              aria-label={enviandoAudio ? 'Enviando áudio' : 'Gravar áudio'}
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white shadow-sm transition active:scale-90 disabled:opacity-60 dark:text-slate-950"
+            >
+              {enviandoAudio ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <FaMicrophone aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={enviando || processandoImagem || anexo.ocupado || (!editando && !texto.trim() && !imagem && !anexo.temMidia)}
+              aria-label={editando ? 'Salvar edição' : 'Enviar mensagem'}
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary-dark text-white shadow-sm transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-950"
+            >
+              {editando ? <FaCheck aria-hidden="true" /> : <FaPaperPlane aria-hidden="true" />}
+            </button>
+          )}
         </div>
+        )}
 
         {texto.length > CHAT.limiteTexto * 0.8 && (
           <p className="mt-1 text-right text-[11px] text-foreground-muted">{texto.length}/{CHAT.limiteTexto}</p>
