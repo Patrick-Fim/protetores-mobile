@@ -1,29 +1,38 @@
 import { createAnimation } from '@ionic/react';
 
-// Transição ao entrar numa tela (missão, post, time...): a nova tela vem da direita
-// crescendo levemente, como se estivéssemos "entrando" nela; a anterior recua.
-// Ao voltar, o movimento é o inverso.
-const DURACAO = 340;
-const CURVA = 'cubic-bezier(0.32, 0.72, 0, 1)';
+// Transição ao entrar numa tela (missão, post, time...): a nova tela desliza um pouco da
+// direita enquanto aparece, e a anterior recua de leve e some mais rápido (assim as duas
+// não ficam embaralhadas). Ao voltar, o movimento é o inverso. Curva longa e suave no fim.
+const DURACAO = 460;
+const DURACAO_SAIDA = 260;
+const CURVA = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const CURVA_SAIDA = 'cubic-bezier(0.4, 0, 0.9, 0.6)';
 
 export function animacaoNavegacao(_base, { enteringEl, leavingEl, direction }) {
-  const voltar = direction === 'back';  const longe = 'translateX(48px) scale(0.94)';
-  const atras = 'translateX(-32px) scale(0.98)';
+  const voltar = direction === 'back';
+  const reduzir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const frente = 'translateX(36px) scale(0.985)';
+  const atras = 'translateX(-20px) scale(0.985)';
 
   const entrando = createAnimation()
     .addElement(enteringEl)
     .beforeRemoveClass('ion-page-invisible')
     .fromTo('opacity', '0', '1')
-    .fromTo('transform', voltar ? atras : longe, 'translateX(0) scale(1)');
+    .fromTo('transform', reduzir ? 'none' : voltar ? atras : frente, 'none');
 
-  const geral = createAnimation().duration(DURACAO).easing(CURVA).addAnimation(entrando);
+  const geral = createAnimation()
+    .duration(reduzir ? 120 : DURACAO)
+    .easing(CURVA)
+    .addAnimation(entrando);
 
   if (leavingEl) {
     geral.addAnimation(
       createAnimation()
         .addElement(leavingEl)
+        .duration(reduzir ? 120 : DURACAO_SAIDA)
+        .easing(CURVA_SAIDA)
         .fromTo('opacity', '1', '0')
-        .fromTo('transform', 'translateX(0) scale(1)', voltar ? longe : atras)
+        .fromTo('transform', 'none', reduzir ? 'none' : voltar ? frente : atras)
     );
   }
   return geral;

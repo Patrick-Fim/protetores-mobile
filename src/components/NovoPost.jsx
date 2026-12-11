@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FaImage, FaXmark, FaSquarePollVertical, FaPlus, FaRegFaceSmile, FaMusic } from 'react-icons/fa6';
 import SeletorMusica from './SeletorMusica';
+import { usePresenca } from '../lib/animacoes';
 import PainelExpressoes from './PainelExpressoes';
 import ImagemSalva from './ImagemSalva';
 import { escolherArquivo } from '../lib/midia';
@@ -28,6 +29,7 @@ export default function NovoPost({ onPublicado, onErro }) {
   const [figurinha, setFigurinha] = useState(null);
   const [gif, setGif] = useState(null);
   const [painelAberto, setPainelAberto] = useState(false);
+  const [painelMontado, painelSaindo] = usePresenca(painelAberto, 180);
   // Música do Deezer (pode ir junto com texto, fotos, vídeos...).
   const [musica, setMusica] = useState(null);
   const [escolhendoMusica, setEscolhendoMusica] = useState(false);
@@ -127,12 +129,13 @@ export default function NovoPost({ onPublicado, onErro }) {
         />
         {mencoes.painel}
 
-        {painelAberto && (
+        {painelMontado && (
           <div className="mt-2">
             <PainelExpressoes
               usuarioUid={usuario?.uid}
               onEmoji={(emoji) => setTexto((t) => t + emoji)}
               onFechar={() => setPainelAberto(false)}
+              saindo={painelSaindo}
               onGif={(g) => {
                 limparAnexos();
                 setGif(g);

@@ -211,12 +211,12 @@ function useFecharPainel(onFechar) {
 }
 
 // Painel do chat com abas Emoji | GIF | Figurinhas (como no WhatsApp).
-export default function PainelExpressoes({ usuarioUid, abaInicial = 'emoji', onEmoji, onGif, onGifDoCelular, onFigurinha, onErro, onAviso, onFechar }) {
+export default function PainelExpressoes({ usuarioUid, abaInicial = 'emoji', onEmoji, onGif, onGifDoCelular, onFigurinha, onErro, onAviso, onFechar, saindo = false }) {
   const [aba, setAba] = useState(abaInicial);
   const marcarToqueDentro = useFecharPainel(onFechar);
 
   return (
-    <div onPointerDown={marcarToqueDentro} className="flex h-80 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl animate-scaleUp">
+    <div onPointerDown={marcarToqueDentro} className={`flex h-80 origin-bottom flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl ${saindo ? 'saida-escala' : 'animate-scaleUp'}`}>
       <div className="min-h-0 flex-1" role="tabpanel" aria-label={ABAS.find((a) => a.id === aba).rotulo}>
         {aba === 'emoji' && <SeletorEmoji simples onEscolher={onEmoji} className="h-full [&>div:last-child]:max-h-none [&>div:last-child]:h-[calc(100%-2.75rem)]" />}
         {aba === 'gif' && <AbaGif onGif={onGif} onGifDoCelular={onGifDoCelular} onErro={onErro} />}

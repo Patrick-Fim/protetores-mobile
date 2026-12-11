@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { IonContent, IonFooter, IonPage } from '@ionic/react';
 import { FaPaperPlane, FaTrash, FaFlag, FaHeart, FaRegHeart, FaReply, FaXmark, FaRegFaceSmile, FaImage } from 'react-icons/fa6';
 import PainelExpressoes from '../components/PainelExpressoes';
+import { usePresenca } from '../lib/animacoes';
 import ImagemSalva from '../components/ImagemSalva';
 import { GradeMidias } from '../components/MidiaSalva';
 import { useAnexoMidia, PreviaAnexoMidia } from '../components/AnexoMidia';
@@ -44,6 +45,7 @@ export default function Post() {
   const [imagem, setImagem] = useState(null);
   const [preparandoImagem, setPreparandoImagem] = useState(false);
   const [painelAberto, setPainelAberto] = useState(false);
+  const [painelMontado, painelSaindo] = usePresenca(painelAberto, 180);
   const [abaPainel, setAbaPainel] = useState('emoji');
   const [denunciando, setDenunciando] = useState(null);
   const [revelados, setRevelados] = useState([]);
@@ -334,7 +336,7 @@ export default function Post() {
             )}
             {mencoes.painel && <div className="px-3">{mencoes.painel}</div>}
             {janelaRecorte}
-            {painelAberto && (
+            {painelMontado && (
               <div className="px-3 pt-2">
                 <PainelExpressoes
                   key={abaPainel}
@@ -342,6 +344,7 @@ export default function Post() {
                   abaInicial={abaPainel}
                   onEmoji={(emoji) => setTexto((t) => (t + emoji).slice(0, FEED.limiteComentario))}
                   onFechar={() => setPainelAberto(false)}
+                  saindo={painelSaindo}
                   onGif={(gif) => enviarRapido({ gif })}
                   onGifDoCelular={() =>
                     escolherArquivo('image/gif').then((arquivo) => {

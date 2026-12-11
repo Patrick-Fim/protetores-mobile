@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TbSticker } from 'react-icons/tb';
 import { createPortal } from 'react-dom';
+import { useSaidaAnimada } from '../lib/animacoes';
 import { raizPortal } from '../lib/portal';
 import {
   FaCircleInfo,
@@ -21,17 +22,19 @@ import { REACOES_RAPIDAS } from '../lib/chat';
 // Menu de uma mensagem (estilo WhatsApp): reações rápidas no topo e a lista de ações.
 // acoes: { info, responder, copiar, encaminhar, fixar, favoritar, editar, selecionar, apagar } → funções (ou null).
 export default function MenuMensagem({ mensagem, minha, minhaReacao, favorita, onReagir, acoes, onFechar }) {
+  // Fechar anima a saída (desce e some) e só depois avisa a conversa.
+  const [saindo, fechar] = useSaidaAnimada(onFechar, 200);
   const [maisEmojis, setMaisEmojis] = useState(false);
   const [confirmandoApagar, setConfirmandoApagar] = useState(false);
 
   useEffect(() => {
-    const aoTeclar = (e) => e.key === 'Escape' && onFechar();
+    const aoTeclar = (e) => e.key === 'Escape' && fechar();
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  }, [onFechar]);
+  }, [fechar]);
 
   const executar = (acao) => () => {
-    onFechar();
+    fechar();
     acao();
   };
 
@@ -49,9 +52,9 @@ export default function MenuMensagem({ mensagem, minha, minhaReacao, favorita, o
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label="Opções da mensagem">
-      <button type="button" aria-label="Fechar menu" onClick={onFechar} className="absolute inset-0 cursor-default bg-slate-950/50 animate-fadeIn" />
+      <button type="button" aria-label="Fechar menu" onClick={() => fechar()} className={`absolute inset-0 cursor-default bg-slate-950/50 ${saindo ? 'saida-fade' : 'animate-fadeIn'}`} />
 
-      <div className="relative w-full max-w-sm px-3 pb-[max(0.75rem,var(--ion-safe-area-bottom))] animate-subirMenu">
+      <div className={`relative w-full max-w-sm px-3 pb-[max(0.75rem,var(--ion-safe-area-bottom))] ${saindo ? 'saida-menu' : 'animate-subirMenu'}`}>
         {/* Reações rápidas */}
         {!mensagem.apagada && (
           <div className="mb-2 flex items-center justify-between rounded-full border border-border bg-card px-2 py-1.5 shadow-xl">
@@ -81,7 +84,7 @@ export default function MenuMensagem({ mensagem, minha, minhaReacao, favorita, o
           </div>
         )}
 
-        {maisEmojis && <SeletorEmoji className="mb-2" onEscolher={(emoji) => { onFechar(); onReagir(emoji); }} />}
+        {maisEmojis && <SeletorEmoji className="mb-2" onEscolher={(emoji) => { fechar(); onReagir(emoji); }} />}
 
         {/* Ações */}
         <ul className="overflow-hidden rounded-2xl border border-border bg-card shadow-xl">

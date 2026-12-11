@@ -102,15 +102,22 @@ ion-tab-button {
   background-color: var(--scrollbar-hover);
 }
 
-/* 6. Animações usadas pelos componentes */
+/* 6. Animações usadas pelos componentes
+   Curvas: "suave" desacelera longamente no fim (entrar); "saida" acelera para fora (sair). */
+:root {
+  --curva-suave: cubic-bezier(0.22, 1, 0.36, 1);
+  --curva-mola: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --curva-saida: cubic-bezier(0.4, 0, 0.9, 0.6);
+}
+
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes scaleUp {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: translateY(6px) scale(0.95); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes float {
@@ -122,8 +129,8 @@ ion-tab-button {
   to { transform: rotate(360deg); }
 }
 
-.animate-fadeIn { animation: fadeIn 0.4s ease-out both; }
-.animate-scaleUp { animation: scaleUp 0.25s ease-out both; }
+.animate-fadeIn { animation: fadeIn 0.36s var(--curva-suave) both; }
+.animate-scaleUp { animation: scaleUp 0.34s var(--curva-suave) both; }
 .animate-float { animation: float 6s ease-in-out infinite; }
 .animate-orbit { animation: orbit 60s linear infinite; }
 /* Painel de impacto: Anéis girando em volta do globo e cartões entrando. */
@@ -276,7 +283,7 @@ ion-tab-button {
   from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.animate-subirMenu { animation: subirMenu 0.22s ease-out both; }
+.animate-subirMenu { animation: subirMenu 0.36s var(--curva-suave) both; }
 
 /* Mensagem respondida piscando ao ser encontrada. */
 @keyframes destacarMensagem {
@@ -289,19 +296,59 @@ ion-tab-button {
 /* 10. Troca de abas: a tela que aparece desliza do lado da aba escolhida.
    (fill "backwards": ao terminar não sobra transform, que atrapalharia elementos fixos.) */
 @keyframes abaDaDireita {
-  from { opacity: 0; transform: translateX(28px); }
+  from { opacity: 0; transform: translateX(22px) scale(0.99); }
   to { opacity: 1; transform: none; }
 }
 @keyframes abaDaEsquerda {
-  from { opacity: 0; transform: translateX(-28px); }
+  from { opacity: 0; transform: translateX(-22px) scale(0.99); }
   to { opacity: 1; transform: none; }
 }
 html[data-aba="direita"] ion-router-outlet > .ion-page:not(.ion-page-hidden) {
-  animation: abaDaDireita 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: abaDaDireita 0.42s var(--curva-suave) backwards;
 }
 html[data-aba="esquerda"] ion-router-outlet > .ion-page:not(.ion-page-hidden) {
-  animation: abaDaEsquerda 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: abaDaEsquerda 0.42s var(--curva-suave) backwards;
 }
+
+/* 10b. Abrir e fechar (janelas, menus, painéis). Quem controla a saída é src/lib/animacoes.js.
+   Janela de baixo (celular): sobe da borda; em telas maiores, aparece crescendo no centro. */
+@keyframes folhaSobe {
+  from { opacity: 0; transform: translateY(48px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes folhaDesce {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(56px); }
+}
+@keyframes some {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes encolhe {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(4px) scale(0.96); }
+}
+@keyframes chatAbre {
+  from { opacity: 0; transform: translateY(28px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chatFecha {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(28px) scale(0.97); }
+}
+.animate-folha { animation: folhaSobe 0.46s var(--curva-suave) both; }
+.saida-folha { animation: folhaDesce 0.22s var(--curva-saida) forwards; }
+@media (min-width: 640px) {
+  .animate-folha { animation: scaleUp 0.36s var(--curva-suave) both; }
+  .saida-folha { animation: encolhe 0.2s var(--curva-saida) forwards; }
+}
+.animate-chat { animation: chatAbre 0.44s var(--curva-suave) both; transform-origin: 100% 100%; }
+.saida-chat { animation: chatFecha 0.22s var(--curva-saida) forwards; transform-origin: 100% 100%; }
+.saida-fade { animation: some 0.22s ease-in forwards; }
+.saida-escala { animation: encolhe 0.18s var(--curva-saida) forwards; }
+.saida-menu { animation: folhaDesce 0.2s var(--curva-saida) forwards; }
+/* Saindo: já não recebe toques (senão a janela invisível bloquearia a tela). */
+.saida-folha, .saida-chat, .saida-fade, .saida-escala, .saida-menu { pointer-events: none; }
 
 /* Ícone da aba escolhida dá um pulinho. */
 @keyframes pulinhoAba {

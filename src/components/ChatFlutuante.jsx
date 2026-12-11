@@ -9,6 +9,7 @@ import { getRing } from '../lib/rings';
 import Avatar from './Avatar';
 import Conversa from './Conversa';
 import { useDigitando } from '../lib/digitando';
+import { usePresenca } from '../lib/animacoes';
 
 // Telas com campo de texto fixo no rodapé: o balão ficaria em cima do botão de enviar.
 const ROTAS_COM_CAMPO_NO_RODAPE = ['/post'];
@@ -43,6 +44,9 @@ export default function ChatFlutuante() {
     } else setChatAberto(false);
   });
 
+  // Continua na tela durante a animação de fechar.
+  const [chatMontado, chatSaindo] = usePresenca(Boolean(usuario) && chatAberto);
+
   if (!usuario) return null;
 
   const amigoAtual = amigos.find((a) => a.uid === conversaCom);
@@ -60,12 +64,12 @@ export default function ChatFlutuante() {
   return createPortal(
     <>
       {/* Modal / Painel de conversas */}
-      {chatAberto && (
+      {chatMontado && (
         <section
           role="dialog"
           aria-modal="true"
           aria-label="Conversas privadas"
-          className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-card pt-[var(--ion-safe-area-top)] pb-[var(--ion-safe-area-bottom)] shadow-2xl animate-scaleUp sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[min(34rem,calc(100vh-8rem))] sm:w-full sm:max-w-sm sm:rounded-2xl sm:border sm:border-border sm:pt-0 sm:pb-0"
+          className={`fixed inset-0 z-[70] flex flex-col overflow-hidden bg-card pt-[var(--ion-safe-area-top)] pb-[var(--ion-safe-area-bottom)] shadow-2xl ${chatSaindo ? 'saida-chat' : 'animate-chat'} sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[min(34rem,calc(100vh-8rem))] sm:w-full sm:max-w-sm sm:rounded-2xl sm:border sm:border-border sm:pt-0 sm:pb-0`}
         >
           <header className="flex items-center gap-2 border-b border-border px-3 py-3">
             {conversaTime ? (

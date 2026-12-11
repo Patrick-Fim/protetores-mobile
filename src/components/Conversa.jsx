@@ -30,6 +30,7 @@ import { ehVideoOuGif, escolherArquivo } from '../lib/midia';
 import { criarFigurinhaDeDataUrl, figurinhaSalva, salvarFigurinha, useMinhasFigurinhas } from '../lib/figurinhas';
 import { apagarMidia, duracaoTexto, enviarMidia } from '../lib/midias';
 import { AUDIO, gravacaoSuportada, iniciarGravacao } from '../lib/audio';
+import { usePresenca } from '../lib/animacoes';
 import { useAnexoMidia, PreviaAnexoMidia } from './AnexoMidia';
 import { enviarMensagem, apagarMensagem } from '../lib/servicos';
 import {
@@ -100,6 +101,9 @@ export default function Conversa({
   const [arrastando, setArrastando] = useState(false);
   const [imagemAberta, setImagemAberta] = useState(null);
   useVoltarAndroid(Boolean(imagemAberta), () => setImagemAberta(null), 190);
+  const [imagemMontada, imagemSaindo] = usePresenca(Boolean(imagemAberta), 200);
+  const ultimaImagem = useRef(null);
+  if (imagemAberta) ultimaImagem.current = imagemAberta;
 
   // Recursos estilo WhatsApp
   const [menuDe, setMenuDe] = useState(null);
@@ -112,6 +116,7 @@ export default function Conversa({
   const [destacada, setDestacada] = useState(null);
   const [emojisAbertos, setEmojisAbertos] = useState(false);
   const [abaPainel, setAbaPainel] = useState('emoji'); // aba aberta no painel: emoji | gif | figurinha
+  const [painelMontado, painelSaindo] = usePresenca(emojisAbertos, 180);
   useMinhasFigurinhas(usuarioUid); // mantém a coleção carregada (menu "Salvar figurinha")
   const [aviso, setAviso] = useState('');
   const [novas, setNovas] = useState(() => new Set());
@@ -672,7 +677,7 @@ export default function Conversa({
 
       {/* Escrever mensagem */}
       <form onSubmit={enviar} className="relative border-t border-border bg-card p-3">
-        {emojisAbertos && (
+        {painelMontado && (
           <div className="absolute inset-x-3 bottom-full z-30 mb-2">
             <PainelExpressoes
               key={abaPainel}
@@ -685,6 +690,7 @@ export default function Conversa({
               onErro={setErroEnvio}
               onAviso={mostrarAviso}
               onFechar={() => setEmojisAbertos(false)}
+              saindo={painelSaindo}
             />
           </div>
         )}
@@ -895,14 +901,14 @@ export default function Conversa({
       {janelaRecorte}
 
       {/* Imagem ampliada (em portal para ficar acima de qualquer cabeçalho ou barra) */}
-      {imagemAberta &&
+      {imagemMontada &&
         createPortal(
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Imagem ampliada"
             onClick={() => setImagemAberta(null)}
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/90 p-4 animate-fadeIn"
+            className={`fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/90 p-4 ${imagemSaindo ? 'saida-fade' : 'animate-fadeIn'}`}
           >
             <button
               type="button"
@@ -912,7 +918,7 @@ export default function Conversa({
             >
               <FaXmark aria-hidden="true" />
             </button>
-            <img src={imagemAberta} alt="Imagem ampliada da conversa" className="max-h-full max-w-full rounded-xl shadow-2xl" />
+            <img src={ultimaImagem.current} alt="Imagem ampliada da conversa" className={`max-h-full max-w-full rounded-xl shadow-2xl ${imagemSaindo ? 'saida-escala' : 'animate-scaleUp'}`} />
           </div>,
           raizPortal()
         )}

@@ -4,6 +4,7 @@ import { raizPortal } from '../lib/portal';
 import { useVoltarAndroid } from '../lib/rotas';
 import { FaPlus, FaXmark, FaTrash, FaEye, FaImage, FaChevronLeft, FaChevronRight, FaPaperPlane, FaRegFaceSmile } from 'react-icons/fa6';
 import PainelExpressoes from './PainelExpressoes';
+import { usePresenca } from '../lib/animacoes';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
@@ -223,6 +224,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
   const { estadoCom } = useAmigos();
   const [resposta, setResposta] = useState('');
   const [painelAberto, setPainelAberto] = useState(false);
+  const [painelMontado, painelSaindo] = usePresenca(painelAberto, 180);
   const [enviandoResposta, setEnviandoResposta] = useState(false);
   const [reagido, setReagido] = useState(null);
   const [g, setG] = useState(inicio);
@@ -414,12 +416,13 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
             </div>
             {estadoCom(story.autorUid) === 'amigos' && (
               <>
-              {painelAberto && (
+              {painelMontado && (
                 <div className="mb-2" onClick={(e) => e.stopPropagation()}>
                   <PainelExpressoes
                     usuarioUid={usuario.uid}
                     onEmoji={(emoji) => setResposta((r) => (r + emoji).slice(0, 300))}
                     onFechar={() => setPainelAberto(false)}
+                    saindo={painelSaindo}
                     onGif={(gif) => enviarResposta(null, { gif })}
                     onGifDoCelular={() => onErro?.('Para mandar um GIF do celular, responda pela conversa com a pessoa.')}
                     onFigurinha={(imagemId) => enviarResposta(null, { figurinha: { imagemId } })}
