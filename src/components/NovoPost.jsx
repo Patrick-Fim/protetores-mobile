@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { FaImage, FaXmark, FaSquarePollVertical, FaPlus, FaRegFaceSmile } from 'react-icons/fa6';
+import { FaImage, FaXmark, FaSquarePollVertical, FaPlus, FaRegFaceSmile, FaMusic } from 'react-icons/fa6';
+import SeletorMusica from './SeletorMusica';
 import PainelExpressoes from './PainelExpressoes';
 import ImagemSalva from './ImagemSalva';
 import { escolherArquivo } from '../lib/midia';
@@ -27,6 +28,9 @@ export default function NovoPost({ onPublicado, onErro }) {
   const [figurinha, setFigurinha] = useState(null);
   const [gif, setGif] = useState(null);
   const [painelAberto, setPainelAberto] = useState(false);
+  // Música do Deezer (pode ir junto com texto, fotos, vídeos...).
+  const [musica, setMusica] = useState(null);
+  const [escolhendoMusica, setEscolhendoMusica] = useState(false);
 
   // Uma coisa por vez: fotos, OU vídeos/GIFs do celular, OU figurinha, OU GIF.
   const limparAnexos = () => {
@@ -38,7 +42,7 @@ export default function NovoPost({ onPublicado, onErro }) {
 
   const restante = FEED.limiteTexto - texto.length;
   const enqueteOk = !opcoes || (texto.trim() && opcoes.filter((o) => o.trim()).length >= 2);
-  const podePublicar = (texto.trim() || fotos.length || anexo.temMidia || figurinha || gif) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
+  const podePublicar = (texto.trim() || fotos.length || anexo.temMidia || figurinha || gif || musica) && enqueteOk && restante >= 0 && !enviando && !preparando && !anexo.ocupado;
 
   const vagas = FEED.maxFotos - fotos.length - preparando;
 
@@ -88,10 +92,11 @@ export default function NovoPost({ onPublicado, onErro }) {
     try {
       setEnviando(true);
       midias = anexo.temMidia ? await anexo.enviar() : [];
-      const perfilAtualizado = await publicarPost({ texto, imagens: fotos, midias, figurinha, gif, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
+      const perfilAtualizado = await publicarPost({ texto, imagens: fotos, musica, midias, figurinha, gif, enquete: opcoes, mencoes: mencoes.mencoes() }, perfil);
       if (perfilAtualizado) setPerfil(perfilAtualizado);
       setTexto('');
       limparAnexos();
+      setMusica(null);
       setPainelAberto(false);
       setOpcoes(null);
       onPublicado?.();
@@ -213,6 +218,31 @@ export default function NovoPost({ onPublicado, onErro }) {
 
         <PreviaAnexoMidia anexo={anexo} />
 
+        {musica && (
+          <div className="mt-2 flex items-center gap-2.5 rounded-2xl border border-border p-2">
+            {musica.capa ? (
+              <img src={musica.capa} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-foreground/10 text-foreground-muted">
+                <FaMusic aria-hidden="true" />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold text-foreground">{musica.titulo}</span>
+              <span className="block truncate text-xs text-foreground-muted">{musica.artista} · trecho de 30 s</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setMusica(null)}
+              aria-label="Remover música"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground-muted active:bg-foreground/10"
+            >
+              <FaXmark aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        <SeletorMusica aberto={escolhendoMusica} onFechar={() => setEscolhendoMusica(false)} onEscolher={setMusica} />
+
         {fotos.length === 1 && !preparando && (
           <div className="relative mt-2 overflow-hidden rounded-2xl border border-border">
             <img src={fotos[0]} alt="Pré-visualização da imagem" className="aspect-[4/3] w-full object-cover" />
@@ -271,6 +301,15 @@ export default function NovoPost({ onPublicado, onErro }) {
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10"
           >
             <FaImage aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setEscolhendoMusica(true)}
+            disabled={enviando}
+            aria-label={musica ? 'Trocar a música' : 'Adicionar música'}
+            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-lg text-primary-text active:bg-primary/10 ${musica ? 'bg-primary/15' : ''}`}
+          >
+            <FaMusic aria-hidden="true" />
           </button>
           <button
             type="button"

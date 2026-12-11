@@ -54,6 +54,20 @@ service cloud.firestore {
         || (dados.imagem is string
             && dados.imagem.matches('data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+'));
     }
+    // Música do Deezer no post: só o id da faixa, nome, artista e a capa do CDN do Deezer
+    // (o trecho de 30 s é buscado na hora de tocar, direto da API do Deezer).
+    function musicaOk(dados) {
+      return dados.get('musica', null) == null
+        || (dados.musica is map
+            && dados.musica.keys().hasOnly(['id', 'titulo', 'artista', 'capa', 'duracao'])
+            && dados.musica.id is int && dados.musica.id > 0
+            && dados.musica.titulo is string && dados.musica.titulo.size() > 0 && dados.musica.titulo.size() <= 200
+            && dados.musica.artista is string && dados.musica.artista.size() > 0 && dados.musica.artista.size() <= 200
+            && (dados.musica.get('capa', null) == null
+                || (dados.musica.capa is string && dados.musica.capa.size() <= 300
+                    && dados.musica.capa.matches('https://[a-z-]+[.]dzcdn[.]net/images/cover/[A-Za-z0-9]+/[0-9x-]+[.]jpg')))
+            && (dados.musica.get('duracao', null) == null || dados.musica.duracao is int));
+    }
     function anexosOk(dados) {
       return gifOk(dados) && imagemOk(dados)
         && (dados.get('midias', null) == null || dados.midias.size() <= 4);
@@ -937,6 +951,7 @@ service cloud.firestore {
         && request.resource.data.totalComentarios == 0
         && request.resource.data.get('xpPublicacao', 'sem') in ['sem', 'creditado']
         && anexosOk(request.resource.data)
+        && musicaOk(request.resource.data)
         // Várias fotos (opcional): de 1 a 10 ids de imagens; imagemId é a primeira (versões antigas do app só mostram ela).
         && (request.resource.data.get('imagens', null) == null || (
           request.resource.data.imagens is list

@@ -26,6 +26,7 @@ import { FORMATO_DATA_URL } from './imagens';
 import { notificar } from './notificacoes';
 import { ehVerificado } from './ligas';
 import { REGEX_MENCAO } from './mencoes';
+import { musicaParaPost, musicaValida } from './deezer';
 
 // Só ficam as menções cujo @ ainda está no texto; avisa quem foi mencionado.
 const mencoesValidas = (texto, mencoes) => {
@@ -162,12 +163,13 @@ export function ouvirComentarios(id, aoMudar, aoErrar) {
 
 // Publica um texto e/ou uma imagem (data URL já comprimida) ou vídeo/GIF (já enviado, ver midias.js) e ganha XP.
 // Devolve o perfil atualizado (ou null se o XP não puder ser somado agora).
-export async function publicarPost({ texto, imagem, imagens = [], midias = [], figurinha = null, gif = null, enquete = null, mencoes = [] }, perfil) {
+export async function publicarPost({ texto, imagem, imagens = [], musica = null, midias = [], figurinha = null, gif = null, enquete = null, mencoes = [] }, perfil) {
   const usuario = usuarioAtual();
   const conteudo = String(texto || '').trim();
   if (gif && !gifValido(gif)) throw new Error('GIF inválido.');
   const fotos = [...(imagem ? [imagem] : []), ...imagens];
-  if (!conteudo && !fotos.length && !midias.length && !figurinha && !gif) throw new Error('Escreva algo ou escolha uma imagem, vídeo ou GIF.');
+  if (!conteudo && !fotos.length && !midias.length && !figurinha && !gif && !musica) throw new Error('Escreva algo ou escolha uma imagem, vídeo, GIF ou música.');
+  if (musica && !musicaValida(musica)) throw new Error('Música inválida.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
   if (fotos.some((f) => !FORMATO_DATA_URL.test(f))) throw new Error('Imagem inválida.');
   if (fotos.length > FEED.maxFotos) throw new Error(`Dá para publicar até ${FEED.maxFotos} fotos.`);
@@ -204,6 +206,8 @@ export async function publicarPost({ texto, imagem, imagens = [], midias = [], f
     midia: midias[0] || null,
     figurinha: figurinha ? { imagemId: figurinha.imagemId } : null,
     gif: gif ? { id: gif.id || null, url: gif.url, largura: gif.largura || null, altura: gif.altura || null } : null,
+    // Música do Deezer (o trecho de 30 s é buscado na hora de tocar, ver deezer.js).
+    ...(musica ? { musica: musicaParaPost(musica) } : {}),
     curtidas: [],
     totalCurtidas: 0,
     totalComentarios: 0,
@@ -226,7 +230,7 @@ export async function editarPost(post, texto) {
   const usuario = usuarioAtual();
   if (post.autorUid !== usuario.uid) throw new Error('Só o autor pode editar esta publicação.');
   const conteudo = String(texto || '').trim();
-  if (!conteudo && !post.imagemId && !post.midia && !post.midias?.length && !post.figurinha && !post.gif) throw new Error('A publicação não pode ficar vazia.');
+  if (!conteudo && !post.imagemId && !post.midia && !post.midias?.length && !post.figurinha && !post.gif && !post.musica) throw new Error('A publicação não pode ficar vazia.');
   if (post.enquete && !conteudo) throw new Error('A enquete precisa de uma pergunta.');
   if (conteudo.length > FEED.limiteTexto) throw new Error(`A publicação deve ter no máximo ${FEED.limiteTexto} caracteres.`);
   await updateDoc(doc(db, 'posts', post.id), {

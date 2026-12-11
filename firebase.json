@@ -51,6 +51,19 @@
               "value": "public, max-age=31536000, immutable"
             }
           ]
+        },
+        {
+          "source": "/deezer-ponte.html",
+          "headers": [
+            {
+              "key": "Content-Security-Policy",
+              "value": "default-src 'none'; script-src 'sha256-GQE5KEpvod6Vjlt5e9CctCGru/X7sXjWufu3xgc8yL4=' https://api.deezer.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "SAMEORIGIN"
+            }
+          ]
         }
       ]
     },
@@ -100,6 +113,19 @@
             {
               "key": "Cache-Control",
               "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "source": "/deezer-ponte.html",
+          "headers": [
+            {
+              "key": "Content-Security-Policy",
+              "value": "default-src 'none'; script-src 'sha256-GQE5KEpvod6Vjlt5e9CctCGru/X7sXjWufu3xgc8yL4=' https://api.deezer.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "SAMEORIGIN"
             }
           ]
         }

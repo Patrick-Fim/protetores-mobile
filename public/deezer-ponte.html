@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ponte Deezer</title>
+<!--
+  Ponte para a API do Deezer (busca de músicas). A API não libera chamadas diretas do navegador
+  (sem CORS), então ela é chamada por JSONP AQUI, numa página isolada: o app abre esta página num
+  iframe com sandbox (origem opaca), sem acesso ao login, aos dados ou ao banco. O app só recebe a
+  resposta por postMessage e confere cada campo (ver src/lib/deezer.js).
+  Gerada por um script: se mudar o código abaixo, atualize o hash da CSP desta página no firebase.json.
+-->
+<script>(function () {
+  var n = 0;
+  var caminhoOk = /^(search|chart\/0\/tracks|track\/[0-9]+)(\?[A-Za-z0-9=&%._~!*'()+-]*)?$/;
+  window.addEventListener('message', function (e) {
+    if (e.source !== parent) return;
+    var d = e.data || {};
+    var caminho = String(d.caminho || '');
+    if (!caminhoOk.test(caminho)) return parent.postMessage({ id: d.id, erro: true }, '*');
+    var nome = 'r' + ++n;
+    var s = document.createElement('script');
+    var fim = function () {
+      delete window[nome];
+      s.remove();
+    };
+    window[nome] = function (dados) {
+      fim();
+      parent.postMessage({ id: d.id, dados: dados }, '*');
+    };
+    s.onerror = function () {
+      fim();
+      parent.postMessage({ id: d.id, erro: true }, '*');
+    };
+    s.src = 'https://api.deezer.com/' + caminho + (caminho.indexOf('?') < 0 ? '?' : '&') + 'output=jsonp&callback=' + nome;
+    document.head.appendChild(s);
+  });
+  parent.postMessage({ pronta: true }, '*');
+})();</script>
+</head>
+<body></body>
+</html>
