@@ -17,6 +17,7 @@ import { auth } from './firebaseAuth';
 import { apagarImagem, enviarImagem, enviarMensagem, idPar } from './servicos';
 import { notificar } from './notificacoes';
 import { FORMATO_DATA_URL } from './imagens';
+import { musicaParaPost, musicaValida } from './deezer';
 
 export const DURACAO_STORY = 24 * 60 * 60 * 1000;
 export const LIMITE_LEGENDA = 120;
@@ -31,6 +32,25 @@ export const FUNDOS_STORY = [
   'from-fuchsia-500 to-purple-700',
   'from-lime-500 to-green-700',
 ];
+
+// Texto do story: 0 = caixa escura, 1 = caixa colorida, 2 = só o texto com sombra.
+export const ESTILOS_TEXTO = ['Caixa', 'Destaque', 'Simples'];
+export const CORES_TEXTO = ['#ffffff', '#111827', '#facc15', '#22c55e', '#38bdf8', '#f472b6', '#ef4444', '#fb923c'];
+// Story com música dura mais na tela (o trecho do Deezer tem 30 s).
+export const DURACAO_TELA = 5000;
+export const DURACAO_TELA_MUSICA = 15000;
+
+// Posição de um elemento no story, em % da tela (centro do elemento).
+const posicao = (p, padrao) => {
+  const x = Number(p?.x), y = Number(p?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return padrao;
+  const limitar = (v) => Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+  return { x: limitar(x), y: limitar(y) };
+};
+export const posicaoTexto = (story) => posicao(story.textoPos, story.imagemId ? { x: 50, y: 78 } : { x: 50, y: 50 });
+export const posicaoMusica = (story) => posicao(story.musicaPos, { x: 50, y: 30 });
+// Stories antigos (sem estilo gravado): caixa escura na foto, texto simples no fundo colorido.
+export const estiloTexto = (story) => (Number.isInteger(story.textoEstilo) ? story.textoEstilo : story.imagemId ? 0 : 2);
 
 function usuarioAtual() {
   const usuario = auth.currentUser;
@@ -69,10 +89,11 @@ export function agruparStories(stories, meuUid, agora = Date.now()) {
     });
 }
 
-export async function publicarStory({ imagem = null, texto = '', fundo = 0 }, perfil) {
+export async function publicarStory({ imagem = null, texto = '', fundo = 0, estilo = 0, cor = 0, textoPos = null, musica = null, musicaPos = null }, perfil) {
   const usuario = usuarioAtual();
   const legenda = String(texto || '').trim().slice(0, LIMITE_LEGENDA);
-  if (!imagem && !legenda) throw new Error('Escolha uma foto ou escreva algo.');
+  const comMusica = musicaValida(musica);
+  if (!imagem && !legenda && !comMusica) throw new Error('Escolha uma foto, escreva algo ou coloque uma música.');
   if (imagem && !FORMATO_DATA_URL.test(imagem)) throw new Error('Imagem inválida.');
 
   const imagemId = imagem ? await enviarImagem(imagem, 'chat') : null;
@@ -85,6 +106,11 @@ export async function publicarStory({ imagem = null, texto = '', fundo = 0 }, pe
     imagemId,
     texto: legenda,
     fundo: Number(fundo) || 0,
+    textoEstilo: Math.min(ESTILOS_TEXTO.length - 1, Math.max(0, Math.trunc(estilo) || 0)),
+    textoCor: Math.min(CORES_TEXTO.length - 1, Math.max(0, Math.trunc(cor) || 0)),
+    textoPos: posicao(textoPos, imagem ? { x: 50, y: 78 } : { x: 50, y: 50 }),
+    musica: comMusica ? musicaParaPost(musica) : null,
+    musicaPos: comMusica ? posicao(musicaPos, { x: 50, y: 30 }) : null,
     vistoPor: [],
     criadoEm: new Date(agora).toISOString(),
     expiraEm: agora + DURACAO_STORY,
@@ -117,7 +143,7 @@ export async function responderStory(story, texto, perfil, extra = {}) {
   const resposta = String(texto || '').trim();
   const temExtra = Boolean(extra.figurinha || extra.gif);
   if (!resposta && !temExtra) throw new Error('Escreva uma resposta.');
-  const sobre = story.texto ? ` "${story.texto.slice(0, 60)}"` : story.imagemId ? ' (foto)' : '';
+  const sobre = story.texto ? ` "${story.texto.slice(0, 60)}"` : story.imagemId ? ' (foto)' : story.musica ? ` (🎵 ${story.musica.titulo.slice(0, 50)})` : '';
   await enviarMensagem(
     ['conversas', idPar(usuario.uid, story.autorUid), 'mensagens'],
     { texto: `↪️ Respondeu ao seu story${sobre}${resposta ? `: ${resposta}` : ''}`.slice(0, 1000), ...extra },

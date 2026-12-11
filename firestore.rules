@@ -68,6 +68,13 @@ service cloud.firestore {
                     && dados.musica.capa.matches('https://[a-z-]+[.]dzcdn[.]net/images/cover/[A-Za-z0-9]+/[0-9x-]+[.]jpg')))
             && (dados.musica.get('duracao', null) == null || dados.musica.duracao is int));
     }
+    // Posição de um elemento no story (texto ou música), em % da tela.
+    function posStoryOk(p) {
+      return p == null
+        || (p is map && p.keys().hasOnly(['x', 'y'])
+            && p.x is number && p.x >= 0 && p.x <= 100
+            && p.y is number && p.y >= 0 && p.y <= 100);
+    }
     function anexosOk(dados) {
       return gifOk(dados) && imagemOk(dados)
         && (dados.get('midias', null) == null || dados.midias.size() <= 4);
@@ -849,7 +856,15 @@ service cloud.firestore {
         && request.resource.data.texto is string
         && request.resource.data.texto.size() <= 120
         && request.resource.data.expiraEm is int
-        && request.resource.data.expiraEm <= request.time.toMillis() + 25 * 60 * 60 * 1000;
+        && request.resource.data.expiraEm <= request.time.toMillis() + 25 * 60 * 60 * 1000
+        // Só os campos do app; texto com estilo/cor/posição e música do Deezer validados.
+        && request.resource.data.keys().hasOnly(['autorUid', 'autorNome', 'autorAnel', 'autorAvatarId', 'imagemId', 'texto', 'fundo',
+             'textoEstilo', 'textoCor', 'textoPos', 'musica', 'musicaPos', 'vistoPor', 'criadoEm', 'expiraEm'])
+        && (request.resource.data.get('textoEstilo', 0) is int && request.resource.data.get('textoEstilo', 0) >= 0 && request.resource.data.get('textoEstilo', 0) <= 2)
+        && (request.resource.data.get('textoCor', 0) is int && request.resource.data.get('textoCor', 0) >= 0 && request.resource.data.get('textoCor', 0) <= 7)
+        && posStoryOk(request.resource.data.get('textoPos', null))
+        && posStoryOk(request.resource.data.get('musicaPos', null))
+        && musicaOk(request.resource.data);
       allow delete: if logado() && (resource.data.autorUid == request.auth.uid || ehAdmin());
       // Ver um story: só entra o próprio uid, uma vez.
       allow update: if logado()

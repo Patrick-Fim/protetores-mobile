@@ -1,5 +1,17 @@
 [
   {
+    "versao": "1.7.0",
+    "data": "2026-12-11T10:30:00-03:00",
+    "titulo": "Stories novos, com filtros e música",
+    "itens": [
+      { "emoji": "📸", "texto": "Criar story agora é em tela cheia, com a foto ocupando a tela toda." },
+      { "emoji": "🎨", "texto": "Filtros: deslize o dedo na foto para trocar, ou escolha na faixa de filtros (Floresta, Oceano, Entardecer, Retrô, P&B e mais)." },
+      { "emoji": "🎵", "texto": "Música no story: escolha no Deezer, ela vira uma figurinha e toca para quem assistir." },
+      { "emoji": "🔤", "texto": "Texto com 3 estilos e 8 cores, que você arrasta para onde quiser." },
+      { "emoji": "🗑️", "texto": "Arraste o texto ou a música até a lixeira para tirar." }
+    ]
+  },
+  {
     "versao": "1.6.0",
     "data": "2026-12-11T09:30:00-03:00",
     "titulo": "Painel de novidades e versão do app",

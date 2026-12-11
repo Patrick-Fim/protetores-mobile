@@ -2,24 +2,28 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { raizPortal } from '../lib/portal';
 import { useVoltarAndroid } from '../lib/rotas';
-import { FaPlus, FaXmark, FaTrash, FaEye, FaImage, FaChevronLeft, FaChevronRight, FaPaperPlane, FaRegFaceSmile } from 'react-icons/fa6';
+import { FaPlus, FaXmark, FaTrash, FaEye, FaChevronLeft, FaChevronRight, FaPaperPlane, FaRegFaceSmile, FaVolumeHigh, FaVolumeXmark } from 'react-icons/fa6';
 import PainelExpressoes from './PainelExpressoes';
 import { usePresenca } from '../lib/animacoes';
 import Avatar from './Avatar';
 import ImagemSalva from './ImagemSalva';
 import LinkPerfil from './LinkPerfil';
-import Modal from './Modal';
+import CriarStory from './CriarStory';
+import { FigurinhaMusica, PalcoStory, TextoStory } from './PecasStory';
+import { assumirTocador, previaDaMusica } from '../lib/deezer';
 import { useAuth } from '../context/AuthContext';
 import { useAmigos } from '../context/AmigosContext';
 import { useAutores } from '../lib/autores';
-import { PROPORCOES, useEscolherERecortar } from './RecortarImagem';
-import { comprimirImagem } from '../lib/imagens';
 import { tempoRelativo } from '../lib/datas';
 import { carregarPerfisPublicos } from '../lib/servicos';
 import {
   FUNDOS_STORY,
-  LIMITE_LEGENDA,
+  DURACAO_TELA,
+  DURACAO_TELA_MUSICA,
   agruparStories,
+  estiloTexto,
+  posicaoMusica,
+  posicaoTexto,
   REACOES_STORY,
   reagirStory,
   responderStory,
@@ -30,7 +34,24 @@ import {
   publicarStory,
 } from '../lib/stories';
 
-const DURACAO_TELA = 5000;
+// Um só player para as músicas dos stories. O iPhone só deixa tocar som depois de um toque:
+// o toque que abre o story "libera" este player com um silêncio, e daí ele toca as músicas.
+const SILENCIO = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==';
+let somStory = null;
+let somLiberado = false;
+function tocadorStory() {
+  if (!somStory && typeof Audio !== 'undefined') {
+    somStory = new Audio();
+    somStory.preload = 'none';
+  }
+  return somStory;
+}
+function liberarSomStory() {
+  const a = tocadorStory();
+  if (!a || somLiberado) return;
+  a.src = SILENCIO;
+  a.play().then(() => { somLiberado = true; a.pause(); }).catch(() => {});
+}
 
 // Fila de stories no topo do feed: "Seu story" + quem publicou nas últimas 24 horas.
 // Anel colorido = tem story que você ainda não viu.
@@ -63,7 +84,11 @@ export default function Stories({ onErro, onPublicado }) {
           <div className="flex w-16 shrink-0 flex-col items-center gap-1">
             <button
               type="button"
-              onClick={() => (meuGrupo ? setAberto(grupos.indexOf(meuGrupo)) : setCriando(true))}
+              onClick={() => {
+                liberarSomStory();
+                if (meuGrupo) setAberto(grupos.indexOf(meuGrupo));
+                else setCriando(true);
+              }}
               aria-label={meuGrupo ? 'Ver seu story' : 'Criar story'}
               className={`relative cursor-pointer rounded-full p-[3px] ${meuGrupo ? 'bg-linear-to-tr from-primary to-ring-water' : 'bg-transparent'}`}
             >
@@ -89,7 +114,10 @@ export default function Stories({ onErro, onPublicado }) {
             <button
               key={g.uid}
               type="button"
-              onClick={() => setAberto(grupos.indexOf(g))}
+              onClick={() => {
+                liberarSomStory();
+                setAberto(grupos.indexOf(g));
+              }}
               aria-label={`Story de ${g.nome}${g.novo ? ' (novo)' : ''}`}
               className="flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1"
             >
@@ -123,103 +151,7 @@ export default function Stories({ onErro, onPublicado }) {
   );
 }
 
-function CriarStory({ onFechar, onErro, onPublicado }) {
-  const { perfil } = useAuth();
-  const [imagem, setImagem] = useState(null);
-  const [texto, setTexto] = useState('');
-  const [fundo, setFundo] = useState(0);
-  const [enviando, setEnviando] = useState(false);
-
-  const escolher = useCallback(
-    async (arquivo) => {
-      try {
-        setImagem(await comprimirImagem(arquivo, 'chat'));
-      } catch (erro) {
-        onErro?.(erro.message);
-      }
-    },
-    [onErro]
-  );
-  const [abrirFoto, janelaRecorte] = useEscolherERecortar(escolher, onErro, {
-    proporcoes: [PROPORCOES.story, PROPORCOES.original],
-  });
-
-  const publicar = async () => {
-    try {
-      setEnviando(true);
-      await publicarStory({ imagem, texto, fundo }, perfil);
-      onPublicado();
-    } catch (erro) {
-      onErro?.(erro.message);
-      setEnviando(false);
-    }
-  };
-
-  return (
-    <Modal isOpen onClose={onFechar} title="Novo story (some em 24 h)">
-      {janelaRecorte}
-      <div className="space-y-4 p-5">
-        <textarea
-          value={texto}
-          onChange={(e) => setTexto(e.target.value.slice(0, LIMITE_LEGENDA))}
-          rows={2}
-          placeholder={imagem ? 'Legenda (opcional)' : 'Escreva seu story...'}
-          aria-label="Texto do story"
-          className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-        />
-
-        <div className={`relative mx-auto flex aspect-[9/16] max-h-[38dvh] items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br ${FUNDOS_STORY[fundo]}`}>
-          {imagem && <img src={imagem} alt="Pré-visualização do story" className="absolute inset-0 h-full w-full object-cover" />}
-          {texto && (
-            <p className={`relative px-4 text-center font-display font-black text-white drop-shadow-lg ${imagem ? 'mt-auto mb-6 rounded-xl bg-black/45 py-2 text-base' : 'text-2xl'}`}>
-              {texto}
-            </p>
-          )}
-          {!imagem && !texto && <p className="px-6 text-center text-sm font-semibold text-white/80">Escolha uma foto ou escreva algo</p>}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={abrirFoto}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-bold text-foreground"
-          >
-            <FaImage aria-hidden="true" /> {imagem ? 'Trocar foto' : 'Foto'}
-          </button>
-          {imagem ? (
-            <button type="button" onClick={() => setImagem(null)} className="cursor-pointer text-sm font-semibold text-foreground-muted">
-              Remover foto
-            </button>
-          ) : (
-            <div className="flex gap-1.5" role="radiogroup" aria-label="Cor do fundo">
-              {FUNDOS_STORY.map((cor, i) => (
-                <button
-                  key={cor}
-                  type="button"
-                  role="radio"
-                  aria-checked={fundo === i}
-                  aria-label={`Fundo ${i + 1}`}
-                  onClick={() => setFundo(i)}
-                  className={`h-7 w-7 cursor-pointer rounded-full bg-linear-to-br ${cor} ${fundo === i ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : ''}`}
-                />
-              ))}
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={publicar}
-            disabled={enviando || (!imagem && !texto.trim())}
-            className="ml-auto rounded-full bg-primary-dark px-4 py-2 text-sm font-bold text-white disabled:opacity-40 dark:text-slate-950"
-          >
-            {enviando ? 'Publicando...' : 'Publicar story'}
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
+export function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
   const { usuario, perfil } = useAuth();
   const { estadoCom } = useAmigos();
   const [resposta, setResposta] = useState('');
@@ -235,6 +167,9 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
   });
   const [pausado, setPausado] = useState(false);
   const [vistos, setVistos] = useState(null);
+  const [mudo, setMudo] = useState(false);
+  const [somBloqueado, setSomBloqueado] = useState(false);
+  const [tocandoMusica, setTocandoMusica] = useState(false);
   useVoltarAndroid(true, () => (vistos ? (setVistos(null), setPausado(false)) : onFechar()), 180);
 
   const grupo = grupos[g];
@@ -248,6 +183,60 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
   useEffect(() => {
     if (!grupo || !story) onFechar();
   }, [grupo, story, onFechar]);
+
+  // Música do story: toca o trecho do Deezer enquanto o story está na tela.
+  const idMusica = story?.musica?.id || null;
+  useEffect(() => {
+    const a = tocadorStory();
+    if (!a) return undefined;
+    a.pause();
+    setTocandoMusica(false);
+    if (!idMusica) return undefined;
+    let ativo = true;
+    previaDaMusica(idMusica)
+      .then((url) => {
+        if (!ativo) return;
+        a.src = url;
+        a.loop = true;
+        a.currentTime = 0;
+        assumirTocador(a);
+        return a.play().then(() => {
+          if (ativo) {
+            setTocandoMusica(true);
+            setSomBloqueado(false);
+          }
+        });
+      })
+      .catch(() => ativo && setSomBloqueado(true));
+    return () => {
+      ativo = false;
+      a.pause();
+    };
+  }, [story?.id, idMusica]);
+  useEffect(() => {
+    const a = tocadorStory();
+    if (a) a.muted = mudo;
+  }, [mudo]);
+  useEffect(() => {
+    const a = tocadorStory();
+    if (!a || !idMusica || !tocandoMusica) return;
+    if (pausado || vistos) a.pause();
+    else a.play().catch(() => {});
+  }, [pausado, vistos, idMusica, tocandoMusica]);
+  useEffect(() => () => tocadorStory()?.pause(), []);
+
+  // Botão de som: se o celular bloqueou o som, o toque aqui libera e toca.
+  const alternarSom = () => {
+    const a = tocadorStory();
+    if (somBloqueado && a?.src) {
+      setMudo(false);
+      a.muted = false;
+      a.play().then(() => { setTocandoMusica(true); setSomBloqueado(false); }).catch(() => {});
+      return;
+    }
+    setMudo((m) => !m);
+  };
+  const duracao = story?.musica ? DURACAO_TELA_MUSICA : DURACAO_TELA;
 
   const avancar = useCallback(() => {
     setVistos(null);
@@ -328,18 +317,14 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`Story de ${grupo.nome}`} className="fixed inset-0 z-[120] flex items-center justify-center bg-black animate-fadeIn">
-      <div className={`relative h-full w-full max-w-md overflow-hidden bg-linear-to-br ${FUNDOS_STORY[story.fundo] || FUNDOS_STORY[0]}`}>
-        {story.imagemId && <ImagemSalva id={story.imagemId} alt={story.texto || `Story de ${grupo.nome}`} className="absolute inset-0 h-full w-full object-contain bg-black" />}
-        {story.texto && (
-          <p
-            className={`absolute inset-x-4 text-center font-display font-black text-white drop-shadow-lg ${
-              story.imagemId ? `${!meu && usuario ? 'bottom-40' : 'bottom-24'} rounded-xl bg-black/45 px-3 py-2 text-lg` : 'top-1/2 -translate-y-1/2 text-3xl'
-            }`}
-          >
-            {story.texto}
-          </p>
-        )}
-
+      <div className="relative h-full w-full max-w-md overflow-hidden bg-black">
+        <div className="absolute inset-0 flex items-center justify-center">
+          <PalcoStory altura="100dvh" larguraMax="min(100vw, 28rem)" className={`bg-linear-to-br ${FUNDOS_STORY[story.fundo] || FUNDOS_STORY[0]}`}>
+            {story.imagemId && <ImagemSalva id={story.imagemId} alt={story.texto || `Story de ${grupo.nome}`} className="absolute inset-0 h-full w-full object-contain bg-black" />}
+            {story.musica && <FigurinhaMusica musica={story.musica} pos={posicaoMusica(story)} tocando={tocandoMusica && !mudo && !pausado} className="pointer-events-none" />}
+            {story.texto && <TextoStory texto={story.texto} estilo={estiloTexto(story)} cor={story.textoCor ?? 0} pos={posicaoTexto(story)} className="pointer-events-none" />}
+          </PalcoStory>
+        </div>
         {/* Toque à esquerda volta, à direita avança; segurar pausa. */}
         <div
           className="absolute inset-0"
@@ -360,7 +345,7 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
                 <span
                   key={`${s.id}-${j === i}`}
                   className={`block h-full bg-white ${j < i ? 'w-full' : j > i ? 'w-0' : 'progresso-story'}`}
-                  style={j === i ? { animationDuration: `${DURACAO_TELA}ms`, animationPlayState: pausado || vistos ? 'paused' : 'running' } : undefined}
+                  style={j === i ? { animationDuration: `${duracao}ms`, animationPlayState: pausado || vistos ? 'paused' : 'running' } : undefined}
                   onAnimationEnd={j === i ? avancar : undefined}
                 />
               </span>
@@ -372,6 +357,16 @@ function VisualizadorStories({ grupos, inicio, onFechar, onErro }) {
               <span className="truncate text-sm font-bold">{grupo.nome}</span>
               <span className="shrink-0 text-xs text-white/75">{tempoRelativo(story.criadoEm)}</span>
             </LinkPerfil>
+            {story.musica && (
+              <button
+                type="button"
+                onClick={alternarSom}
+                aria-label={somBloqueado ? 'Tocar a música' : mudo ? 'Ligar o som' : 'Desligar o som'}
+                className={`relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white hover:bg-white/15 ${somBloqueado ? 'animate-pulse bg-white/20' : ''}`}
+              >
+                {mudo || somBloqueado ? <FaVolumeXmark aria-hidden="true" /> : <FaVolumeHigh aria-hidden="true" />}
+              </button>
+            )}
             {meu && (
               <button type="button" onClick={apagar} aria-label="Apagar story" className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white hover:bg-white/15">
                 <FaTrash aria-hidden="true" />
