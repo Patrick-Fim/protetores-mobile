@@ -865,6 +865,15 @@ service cloud.firestore {
         && request.resource.data.reacoes[request.auth.uid].size() <= 8;
     }
 
+    // ---------- Novidades (painel do Início) ----------
+    // Uma por versão do app (id = versão, ex.: 1.6.0). Qualquer um lê, inclusive sem login;
+    // o app mostra só as dos últimos 14 dias. Ninguém grava pelo app: são publicadas pelo
+    // script scripts/publicar-novidades.mjs com a credencial da equipe do projeto.
+    match /novidades/{versao} {
+      allow get: if true;
+      allow list: if request.query.limit <= 30;
+    }
+
     // ---------- Moderação ----------
     match /admins/{uid} {
       // Cada um só consegue saber se ele mesmo é moderador. Ninguém grava pelo app.

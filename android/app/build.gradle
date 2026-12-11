@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// Versão do app: vem do package.json (a mesma que aparece no painel de novidades do Início).
+// versionCode sempre cresce: maior * 10000 + menor * 100 + correção (ex.: 1.6.0 vira 10600).
+def versaoApp = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+def partesVersao = versaoApp.tokenize('.').collect { it.toInteger() }
+def codigoVersao = partesVersao[0] * 10000 + partesVersao[1] * 100 + partesVersao[2]
+
 android {
     namespace = "io.ionic.starter"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +13,8 @@ android {
         applicationId "io.ionic.starter"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode codigoVersao
+        versionName versaoApp
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

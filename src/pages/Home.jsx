@@ -20,6 +20,7 @@ import Foguinho from '../components/Foguinho';
 import ImagemSalva from '../components/ImagemSalva';
 import SeloPrazo from '../components/SeloPrazo';
 import { PainelImpacto } from '../components/EstatisticasAoVivo';
+import PainelNovidades from '../components/PainelNovidades';
 import { useAuth } from '../context/AuthContext';
 import { useAutores } from '../lib/autores';
 import { listarMissoes, ranking } from '../lib/servicos';
@@ -219,6 +220,9 @@ export default function Home() {
               </Link>
             ))}
           </nav>
+
+          {/* Novidades das últimas atualizações e versão do app */}
+          <PainelNovidades recarregar={versao} />
 
           {/* Mural: missões em alta */}
           <section aria-labelledby="titulo-alta">

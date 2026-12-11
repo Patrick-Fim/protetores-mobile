@@ -1,0 +1,84 @@
+[
+  {
+    "versao": "1.6.0",
+    "data": "2026-12-11T09:30:00-03:00",
+    "titulo": "Painel de novidades e versão do app",
+    "itens": [
+      { "emoji": "📰", "texto": "Painel de novidades aqui no Início, com tudo o que mudou nos últimos 14 dias." },
+      { "emoji": "🏷️", "texto": "O app agora tem número de versão, que aparece no topo deste painel." }
+    ]
+  },
+  {
+    "versao": "1.5.0",
+    "data": "2026-12-11T08:40:00-03:00",
+    "titulo": "Áudio, música e animações",
+    "itens": [
+      { "emoji": "🎤", "texto": "Mensagens de áudio no chat (até 3 minutos), com velocidade 1x, 1,5x e 2x." },
+      { "emoji": "🎵", "texto": "Música nas publicações: busque no Deezer, ouça o trecho de 30 s e abra a música inteira no Deezer." },
+      { "emoji": "😀", "texto": "O painel de emojis e figurinhas fecha tocando fora, no voltar do Android ou no X." },
+      { "emoji": "✨", "texto": "Animações mais suaves ao trocar de tela, trocar de aba e abrir ou fechar janelas." }
+    ]
+  },
+  {
+    "versao": "1.4.0",
+    "data": "2026-12-09T17:00:00-03:00",
+    "titulo": "Até 10 fotos e mais segurança",
+    "itens": [
+      { "emoji": "🖼️", "texto": "Até 10 fotos por publicação, escolhidas de uma vez, com carrossel no feed." },
+      { "emoji": "🔐", "texto": "Revisão de segurança: XP, loja, missões, mensagens, presença e stories mais protegidos." }
+    ]
+  },
+  {
+    "versao": "1.3.0",
+    "data": "2026-12-08T17:20:00-03:00",
+    "titulo": "Vídeos, GIFs e figurinhas",
+    "itens": [
+      { "emoji": "🎬", "texto": "Vídeos e GIFs nas publicações e no chat (até 4 por vez), comprimidos no celular e com som." },
+      { "emoji": "🌟", "texto": "Figurinhas: crie a partir das suas fotos e salve as que receber." },
+      { "emoji": "😎", "texto": "Painel Emoji | GIF | Figurinhas no chat, nos comentários, no feed e nas respostas a stories." },
+      { "emoji": "💬", "texto": "Comentários com foto, vídeo, GIF, figurinha ou emoji." },
+      { "emoji": "📜", "texto": "O feed carrega as publicações antigas conforme você rola." },
+      { "emoji": "🔄", "texto": "O site avisa quando sai uma versão nova." }
+    ]
+  },
+  {
+    "versao": "1.2.0",
+    "data": "2026-12-07T19:07:00-03:00",
+    "titulo": "Versão no navegador e painel de impacto",
+    "itens": [
+      { "emoji": "🌐", "texto": "O app também abre no navegador, em protetoresdaterra.web.app." },
+      { "emoji": "🌍", "texto": "Painel de impacto no Início, com o globo girando, os anéis em órbita e números animados." },
+      { "emoji": "🍎", "texto": "iPhone: ícone, nome e tela cheia ao adicionar à tela de início." }
+    ]
+  },
+  {
+    "versao": "1.1.0",
+    "data": "2026-12-03T19:31:00-03:00",
+    "titulo": "Recorte de fotos, missões fechadas e mais",
+    "itens": [
+      { "emoji": "✂️", "texto": "Tela de recorte antes de enviar foto: arrastar, zoom com dois dedos, girar e escolher o formato." },
+      { "emoji": "🔒", "texto": "Missões fechadas: abertas para todos, só do anel ou com aprovação do líder." },
+      { "emoji": "📷", "texto": "Concluir missão pede uma foto de comprovação, que aparece na galeria da missão." },
+      { "emoji": "🗂️", "texto": "Histórico no perfil: stories arquivados, posts curtidos, salvos e missões de que participou." },
+      { "emoji": "✏️", "texto": "Editar e salvar publicações, menções com @nome e responder e curtir comentários." },
+      { "emoji": "😍", "texto": "Reagir a stories com emoji e responder no chat privado." },
+      { "emoji": "🚫", "texto": "Bloquear usuário e aba Amigos no feed." },
+      { "emoji": "📲", "texto": "Avisos na barra do celular para notificações e mensagens novas." }
+    ]
+  },
+  {
+    "versao": "1.0.0",
+    "data": "2026-12-02T23:47:00-03:00",
+    "titulo": "O app para celular chegou",
+    "itens": [
+      { "emoji": "📱", "texto": "App para celular com novo Início, Feed da comunidade, logo e ícone novos." },
+      { "emoji": "💬", "texto": "Chat estilo WhatsApp: reações, responder, editar, fixar, encaminhar, favoritar e selecionar mensagens." },
+      { "emoji": "📸", "texto": "Stories de 24 horas no topo do feed, com foto ou texto colorido e lista de quem viu." },
+      { "emoji": "📊", "texto": "Enquetes, #hashtags, assuntos em alta e busca de publicações, pessoas e tags." },
+      { "emoji": "🔔", "texto": "Notificações no app e bolinha de presença dos amigos (online, offline e não perturbe)." },
+      { "emoji": "🏆", "texto": "Ligas mensais, sequência diária com o símbolo do seu anel e loja de recompensas com XP." },
+      { "emoji": "🗺️", "texto": "Mapa das missões com Perto de mim e modo offline (as denúncias sobem quando a internet volta)." },
+      { "emoji": "🛡️", "texto": "Denúncia de publicações, comentários e perfis, com painel de moderação." }
+    ]
+  }
+]
